@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software or paper artifact, please cite it as below."
+type: software
+title: "Beyond the Lattice Barrier: Sub-27 MB 4-List Schroeppel-Shamir and Hybrid Curve-MITM Key Recovery for Scattered-Nonce secp256k1 ECDSA"
+authors:
+  - family-names: "Subas"
+    given-names: "Enes"
+    alias: "enessubass"
+repository-code: "https://github.com/enessubass/ecdsa-beyond-lll-sidechannel"
+url: "https://github.com/enessubass/ecdsa-beyond-lll-sidechannel"
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-07"
+keywords:
+  - "ecdsa"
+  - "secp256k1"
+  - "side-channel"
+  - "hidden-number-problem"
+  - "schroeppel-shamir"
+  - "arm64-neon"
