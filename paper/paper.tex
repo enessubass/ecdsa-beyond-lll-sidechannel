@@ -1,0 +1,1015 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,multirow,array,tabularx}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{subcaption}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{fillbetween}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc,backgrounds}
+\usepackage[hidelinks,colorlinks=true,linkcolor=blue!60!black,citecolor=teal!70!black,urlcolor=blue!60!black]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+% Theorem environments
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% Cryptographic and mathematical notation
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\FF}{\mathbb{F}}
+\newcommand{\Zomega}{\mathbb{Z}[\omega]}
+\newcommand{\musix}{\mu_6}
+\newcommand{\secp}{\texttt{secp256k1}}
+\newcommand{\PK}{\mathrm{PK}}
+\newcommand{\vol}{\mathrm{vol}}
+\newcommand{\detL}{\det}
+\newcommand{\norm}[1]{\left\| #1 \right\|}
+\newcommand{\abs}[1]{\left| #1 \right|}
+\newcommand{\ceil}[1]{\left\lceil #1 \right\rceil}
+\newcommand{\floor}[1]{\left\lfloor #1 \right\rfloor}
+\newcommand{\round}[1]{\left\lfloor #1 \right\rceil}
+\newcommand{\vect}[1]{\mathbf{#1}}
+\newcommand{\mat}[1]{\mathbf{#1}}
+\newcommand{\OK}{\textcolor{teal!70!black}{\textbf{OK}}}
+\newcommand{\PASS}{\textcolor{teal!70!black}{\textbf{True}}}
+\newcommand{\FAIL}{\textcolor{red!70!black}{False}}
+
+% Color palette for vector figures
+\definecolor{cBlue}{RGB}{27,94,168}
+\definecolor{cTeal}{RGB}{15,139,141}
+\definecolor{cRed}{RGB}{192,57,43}
+\definecolor{cOrange}{RGB}{211,84,0}
+\definecolor{cPurple}{RGB}{108,52,131}
+\definecolor{cGray}{RGB}{100,110,120}
+
+\title{\textbf{Beyond the Lattice Barrier: Sub-27\,MB 4-List Schroeppel--Shamir\\
+and Hybrid HNP-BKZ Curve-MITM Key Recovery on \texttt{secp256k1} ECDSA}}
+
+% To de-anonymize for camera-ready / IACR ePrint, replace the author block below:
+% \author{First Author\thanks{Affiliation, \texttt{first@example.org}} \and Second Author\thanks{Affiliation, \texttt{second@example.org}}}
+\author{Enes Subas\\\small Independent Cryptography Researcher\\\small\url{https://github.com/enessubass/ecdsa-beyond-lll-sidechannel}}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Side-channel attacks against ECDSA on \secp{} traditionally rely on lattice basis reduction (LLL/BKZ) over the Hidden Number Problem (HNP) to recover the 256-bit secret signing key $d^*$ from leaked nonce bits. In this work, we rigorously analyze and defeat \emph{two fundamental failure regimes} where standalone LLL and BKZ-20 collapse to $0\%$ recovery on real 256-bit \secp{} signatures:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+    \item \textbf{Zero-$d$-Leakage Scattered Nonces (2 Signatures):} When $U \in [40, 68]$ unknown nonce bits scatter uniformly across $[0, 255]$ in a two-signature pair, classical contiguous-envelope 3B HNP-LLL hits the Minkowski bound at $U=40$, while bit-expanded Ising Kannan lattices suffer from a \emph{Bit-Adjacency Spurious Short Vector Trap}: birthday-paradox adjacent positions $p_{j+1}=p_j+1$ inject kernel vectors $(-2,+1)$ of Euclidean norm $\sqrt{5}\approx 2.24 \ll \sqrt{U+1}$, driving LLL($\delta=0.75$), LLL($\delta=0.99$), and BKZ-20 to $0\%$ across all $U \in \{40,\dots,72\}$.
+    \item \textbf{Sub-Threshold Multi-Signature HNP ($ML < 256$):} When $M \in \{4,8,16\}$ signatures leak $L$ contiguous (or scattered corrupted) MSB bits each with total leakage $ML < 256$, approximately $2^{256-ML}$ lattice vectors lie inside the target hypercube, causing standalone LLL, BKZ-20, and even an exact SVP/CVP oracle to fail information-theoretically.
+\end{enumerate}
+
+To defeat both barriers simultaneously, we engineer a single warning-free 8-core C11/arm64 NEON unified cryptanalysis library integrating two complementary engines. \textbf{Engine~1} implements a lock-free, bucket-streamed, carry-complete 4-list Schroeppel--Shamir (SS4) solver with 16-deep software prefetch rings and NEON-accelerated generation-tagged L2 hash tables. Independent of bit geometry, Engine~1 recovers full 256-bit \secp{} keys up to $U=68$ bits ($2^{68} \approx 2.95 \times 10^{20}$ states) in \textbf{41.59\,s} using only \textbf{26.33\,MB} of RAM---a \textbf{19,914$\times$} memory reduction over naive 2-list Meet-in-the-Middle (512\,GB)---and solves $U=64$ in \textbf{1.54\,s} live (\textbf{18.65\,s} full sweep at 460M modular pairs/s, \textbf{20.62\,MB} RAM). Extending SS4 via CIOS Montgomery $\bmod\,n$ arithmetic to the Eisenstein endomorphism ring $\Zomega$, we further crack $u=24$ scattered $\musix$-spin nonce blocks ($6^{24} = 4.74 \times 10^{18}$ states) in \textbf{2.88\,s} and \textbf{19.45\,MB} RAM (\textbf{3,416$\times$} RAM savings). \textbf{Engine~2} combines 400-bit MPFR HNP-BKZ with completely blind Dual-$\mat{R}^{-1}$ uncertainty boxes, automatic symmetric radix-2 splitting, $\pm P$ $x$-symmetry, and 8-core Batch-Montgomery affine curve MITM. On real unseeded 256-bit \secp{} signatures, Engine~2 breaks up to \textbf{+40 bits beyond the 256-bit information-theoretic lattice wall} ($M=4, L=54$ in \textbf{0.761\,s}, 64.08\,MB), \textbf{+32 bits} ($M=8, L=28$ in \textbf{0.070\,s}, 16.05\,MB), \textbf{+16 bits} ($M=16, L=15$ in \textbf{0.166\,s}, 32.14\,MB), as well as scattered corrupted-MSB windows (\textbf{0.032\,s} and \textbf{0.126\,s}), turning $0\%$ standalone BKZ recovery into $100\%$ independently verified $[d_{\text{rec}}]G = \PK$ key extraction. Finally, we demonstrate why MSB-only mitigations fail and formulate concrete constant-time scalar-blinded countermeasures.
+\end{abstract}
+
+\noindent\textbf{Keywords:} ECDSA, \secp{}, Side-Channel Cryptanalysis, Hidden Number Problem, Lattice Barrier, Schroeppel--Shamir, Eisenstein Endomorphism, Batch-Montgomery Curve MITM, ARM64 NEON.
+
+% ==============================================================================
+\section{Introduction}
+\label{sec:intro}
+% ==============================================================================
+
+The Elliptic Curve Digital Signature Algorithm (ECDSA) over the Koblitz curve \secp{}~\cite{sec2v2} underpins the security of major cryptocurrency custody systems, hardware wallets, threshold signers, and cryptographic authentication infrastructure. Although the Elliptic Curve Discrete Logarithm Problem (ECDLP) on \secp{} resists all known generic attacks below $\sim 2^{128}$ group operations, ECDSA exhibits an acute algebraic sensitivity to ephemeral nonce leakage: every signature $(r_i, s_i)$ on message digest $z_i$ couples the long-term 256-bit secret key $d^*$ linearly to an ephemeral 256-bit nonce $k_i$ through
+\begin{equation}
+\label{eq:ecdsa_core}
+s_i k_i - r_i d^* \equiv z_i \pmod{n}.
+\end{equation}
+Building on Boneh and Venkatesan's Hidden Number Problem (HNP)~\cite{boneh1996hardness}, Howgrave-Graham and Smart~\cite{howgrave2001lattice}, and Nguyen and Shparlinski~\cite{nguyen2002insecurity,nguyen2003insecurity}, lattice basis reduction via LLL~\cite{lll1982} and BKZ~\cite{schnorr1994lattice,chen2011bkz2} has become the standard cryptanalytic tool for extracting $d^*$ from leaked nonce bits. Real-world attacks exploiting variable-time scalar multiplication~\cite{brumley2011remote,jancar2020minerva}, Flush+Reload cache channels~\cite{yarom2014recovering,benger2014ooh,ryan2019return}, sub-bit electromagnetic/power side channels~\cite{aranha2020ladderleak}, and biased nonce generators~\cite{breitner2019biased} have repeatedly demonstrated the practical devastation of partial nonce disclosure.
+
+Nevertheless, conventional lattice-based HNP cryptanalysis encounters \emph{two sharp, structurally distinct walls} that routinely appear in realistic physical side-channel capture---such as noisy electromagnetic (EM) traces, intermittent cache-line misses, or hardware signing sessions that expose only a handful of signatures:
+
+\paragraph{Barrier 1: Scattered Unknown Nonce Bits in Two-Signature Pairs.}
+Consider an adversary who obtains only two signatures $(r_1, s_1, z_1)$ and $(r_2, s_2, z_2)$ under the same key $d^*$, with zero direct leakage of $d^*$, where a physical side channel recovers most bits of $k_1$ and $k_2$ while leaving $U \in [40, 68]$ unknown bits scattered across $[0, 255]$. Algebraically eliminating $d^*$ yields a single exact modular subset-sum congruence modulo $n$ in $U$ binary variables. At first glance, an Ising-shifted Kannan lattice~\cite{kannan1987minkowski,deweger1987solving} of dimension $D = U+2$ reduced with LLL($\delta=0.99$) or BKZ-20 might be expected to solve $U \in [40, 64]$ effortlessly. As we prove in \Cref{sec:lattice_collapse}, this intuition fails completely on realistic scattered bit patterns: classical 3B contiguous-envelope HNP-LLL hits the Minkowski bound immediately because the integer envelope spans $>2^{250}$, while bit-expanded Ising lattices fall into a \emph{Bit-Adjacency Spurious Short Vector Trap}. Whenever two unknown bits occupy adjacent indices $p_{j+1}=p_j+1$, their modular weights satisfy $w_{j+1} \equiv 2 w_j \pmod{n}$, creating an exact kernel vector $(-2,+1)$ of Euclidean norm $\sqrt{5} \approx 2.24 \ll \sqrt{U+1}$. By an exact combinatorial birthday bound (\Cref{thm:spurious_trap}), such adjacent pairs arise with probability $95.97\%$ already at $U=40$ and $99.99\%$ at $U=64$, driving LLL($0.75$), LLL($0.99$), and BKZ-20 to $0\%$ across the entire $U \in \{40,\dots,72\}$ sweep.
+
+\paragraph{Barrier 2: The Information-Theoretic 256-Bit Multi-Signature HNP Wall.}
+In the multi-signature HNP setting ($M \in \{4, 8, 16\}$ signatures, each leaking $L$ contiguous MSB bits), the normalized $(M+1)$-dimensional HNP lattice has determinant $\det(B_{\text{norm}}) = 2^{ML - 256}$. Once the total leaked bit count drops strictly below the 256-bit key entropy ($ML < 256$, deficit $\Delta = 256 - ML > 0$), roughly $2^\Delta$ distinct lattice vectors populate the target error hypercube. Consequently, standalone LLL, BKZ-20, and even an exact Shortest Vector Problem (SVP) or Closest Vector Problem (CVP) oracle fail information-theoretically unless combined with the elliptic-curve public-key predicate $[d^*]G = \PK$~\cite{albrecht2021bdd}. The same failure strikes when $W_{\text{sc}}$ bits inside the leaked MSB windows are dropped or corrupted by side-channel noise, pushing the net known bits below $256$.
+
+\subsection{Contributions}
+We shatter both lattice barriers with a unified theoretical analysis and a single warning-free 8-core C11/arm64 NEON cryptanalysis library (\texttt{ecdsa\_unified\_solver.c}), benchmarked end-to-end on fresh unseeded 256-bit \secp{} signatures on commodity laptop hardware (Apple M1 Pro, 8 performance cores):
+
+\begin{enumerate}[leftmargin=*,itemsep=3pt]
+    \item \textbf{Formal Analysis of the Bit-Adjacency Spurious Short Vector Trap (\Cref{sec:lattice_collapse}):} We derive exact closed-form combinatorial probabilities for adjacent ($g=1$) and gap-2 ($g=2$) unknown bit pairs in scattered ECDSA nonces, quantify their expected multiplicity, and explain why their $(-2,+1)$ and $(-4,+1)$ kernel vectors collapse Ising-Kannan LLL and BKZ-20 to $0\%$ across $U=40..72$.
+    \item \textbf{Engine~1 --- Sub-27\,MB Lock-Free 4-List Schroeppel--Shamir (SS4) and Eisenstein $\musix$-Spin Solver (\Cref{sec:engine1}):} Extending Schroeppel--Shamir~\cite{schroeppel1981algorithm} with carry-complete two-pass modular slicing ($L_0/L_1$ and $R_0/R_1$), compact 16-byte \texttt{hi}-sorted buckets, non-empty bucket indexing, 16-deep software prefetch rings, and NEON-zeroed generation-tagged L2 hash tables, Engine~1 recovers 256-bit \secp{} keys completely independent of bit geometry:
+    \begin{itemize}[leftmargin=*,itemsep=1pt]
+        \item Up to \textbf{$U=68$ scattered binary bits} ($2^{68} \approx 2.95 \times 10^{20}$ states) in \textbf{41.59\,s} live (\textbf{125.94\,s} est.\ full sweep) using \textbf{26.33\,MB} peak RAM---a \textbf{19,914$\times$} memory savings over naive 2-list MITM (512\,GB).
+        \item At \textbf{$U=64$}, \textbf{1.54\,s} live (\textbf{18.65\,s} full sweep at \textbf{460M modular pairs/s}, \textbf{20.62\,MB} RAM, \textbf{6,357$\times$} RAM savings), delivering a $\sim 4.0\times$ throughput speedup over earlier unprefetched sub-10\,MB SS4 implementations.
+        \item Over the \secp{} Gallant--Lambert--Vanstone (GLV)~\cite{gallant2001faster} Eisenstein ring $\Zomega$, using exact 4-limb CIOS Montgomery $\bmod\,n$ multiplication, Engine~1 cracks \textbf{$u=24$ scattered $\musix$-spin blocks} ($6^{24} = 4.74 \times 10^{18} \approx 2^{62.04}$ states) in \textbf{2.88\,s} live (\textbf{7.66\,s} full sweep) and \textbf{19.45\,MB} RAM (\textbf{3,416$\times$} RAM savings vs.\ 64.87\,GB, and $46{,}656\times$ larger search space than prior $6^{18}$ curve-MITM ceilings).
+    \end{itemize}
+    \item \textbf{Engine~2 --- Hybrid HNP-BKZ + Blind Dual-$\mat{R}^{-1}$ Batch-Montgomery Curve-MITM (\Cref{sec:engine2}):} We derive 100\% blind per-coordinate standard deviations and deterministic $\ell_1$ bounds directly from $\mat{R}^{-1}$ in 400-bit MPFR precision, driving a progressive-radius 8-core affine \secp{} Curve-MITM engine equipped with automatic symmetric radix-2 coordinate splitting, $2\times$ $\pm P$ $x$-symmetry, and Batch-Montgomery simultaneous inversion over branchless Solinas $\FF_p$ arithmetic. Engine~2 breaks:
+    \begin{itemize}[leftmargin=*,itemsep=1pt]
+        \item \textbf{+40 bits beyond the 256-bit lattice wall} for $M=4, L=54$ ($ML=216$) in \textbf{0.761\,s} (64.08\,MB RAM);
+        \item \textbf{+32 bits beyond the wall} for $M=8, L=28$ ($ML=224$) in \textbf{0.070\,s} (16.05\,MB RAM);
+        \item \textbf{+16 bits beyond the wall} for $M=16, L=15$ ($ML=240$) in \textbf{0.166\,s} (32.14\,MB RAM);
+        \item \textbf{Scattered corrupted-MSB windows} ($M=4, L=64, W_{\text{sc}}=16$ and $M=8, L=32, W_{\text{sc}}=12$, net $240$ and $244$ known bits) in \textbf{0.032\,s} (2.10\,MB) and \textbf{0.126\,s} (4.22\,MB), turning $0\%$ contiguous and bit-expanded BKZ-20 into $100\%$ key recovery.
+    \end{itemize}
+    \item \textbf{Zero-Illusion Verification, Countermeasures, and Open Artifact (\Cref{sec:experiments,sec:countermeasures,app:artifact}):} Every key $d_{\text{rec}}$ is generated from unseeded OS CSPRNG + SHA-256 entropy and independently verified via $[d_{\text{rec}}]G = \PK$ in both Python and C11/arm64. We release a standalone, zero-hardcoded-path GitHub-ready artifact together with rigorous defense-in-depth recommendations explaining why MSB-only fixes fail.
+\end{enumerate}
+
+% ==============================================================================
+\section{Preliminaries and Threat Models}
+\label{sec:prelim}
+% ==============================================================================
+
+\subsection{\texttt{secp256k1} Domain Parameters and ECDSA}
+The \secp{} elliptic curve~\cite{sec2v2} is defined over the prime field $\FF_p$ by $E: y^2 = x^3 + 7$ with Solinas-type generalized Mersenne prime~\cite{solinas1999generalized}
+\[
+p = 2^{256} - 2^{32} - 977 = 2^{256} - c_p, \qquad c_p = \texttt{0x1000003D1},
+\]
+and prime subgroup order
+\[
+n = \texttt{0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141} \approx 2^{256}.
+\]
+Let $G \in E(\FF_p)$ denote the standard base point of order $n$, $d^* \in [1, n-1]$ the long-term secret key, and $\PK = [d^*]G$ the public key. To sign a message hash $z_i \in \ZZ/n\ZZ$, the signer draws an ephemeral nonce $k_i \in [1, n-1]$, computes $(x_i, y_i) = [k_i]G$, sets $r_i = x_i \bmod n$, and outputs $(r_i, s_i)$ with $s_i \equiv k_i^{-1}(z_i + r_i d^*) \pmod{n}$.
+
+\subsection{Zero-\texorpdfstring{$d$}{d}-Leakage Algebraic Elimination (Two-Signature Regime)}
+Given two distinct signatures $(r_1, s_1, z_1)$ and $(r_2, s_2, z_2)$ generated under the same key $d^*$, forming $r_2\cdot(\text{eq.\,1}) - r_1\cdot(\text{eq.\,2})$ eliminates $d^*$ identically with zero leakage of $d^*$:
+\begin{equation}
+\label{eq:two_sig_elim}
+\underbrace{(r_2 s_1 \bmod n)}_{c_1}\, k_1 + \underbrace{(-r_1 s_2 \bmod n)}_{c_2}\, k_2 \equiv r_2 z_1 - r_1 z_2 \pmod{n}.
+\end{equation}
+Recovering $k_1$ (or $k_2$) from~\eqref{eq:two_sig_elim} immediately yields $d^* \equiv r_1^{-1}(s_1 k_1 - z_1) \pmod{n}$, verified by checking $[d^*]G = \PK$.
+
+\paragraph{Scenario A1 (Scattered Binary Nonce Leakage).}
+Suppose a physical side channel recovers all bits of $k_1$ and $k_2$ except $u_1$ unknown positions $\mathcal{P}_1 \subset \{0,\dots,255\}$ in $k_1$ and $u_2$ unknown positions $\mathcal{P}_2 \subset \{0,\dots,255\}$ in $k_2$, with $U = u_1 + u_2$. Decomposing $k_m = k_m^{\text{known}} + \sum_{p \in \mathcal{P}_m} b_{m,p} 2^p$ ($b_{m,p} \in \{0,1\}$) converts~\eqref{eq:two_sig_elim} into an exact 256-bit modular subset-sum congruence:
+\begin{equation}
+\label{eq:binary_subset_sum}
+\sum_{j=0}^{U-1} w_j b_j \equiv T \pmod{n}, \qquad b_j \in \{0,1\},
+\end{equation}
+where $w_j \equiv c_1 2^{p_j} \pmod{n}$ for $j < u_1$, $w_j \equiv c_2 2^{p'_j} \pmod{n}$ for $j \ge u_1$, and $T \equiv (r_2 z_1 - r_1 z_2 - c_1 k_1^{\text{known}} - c_2 k_2^{\text{known}}) \pmod{n}$.
+
+\subsection{Eisenstein Endomorphism Ring \texorpdfstring{$\Zomega$}{Z[omega]} and \texorpdfstring{$\musix$}{mu6}-Spin Representation}
+Because \secp{} has $j$-invariant $0$, it supports the fast GLV endomorphism~\cite{gallant2001faster} $\phi(x,y) = (\beta x, y)$ with $\phi(P) = [\lambda]P$, where $\lambda \in (\ZZ/n\ZZ)^\times$ satisfies $\lambda^2 + \lambda + 1 \equiv 0 \pmod{n}$:
+\[
+\lambda = \texttt{0x5363AD4CC05C30E0A5261C028812645A122E22EA20816678DF02967C1B23BD72}.
+\]
+The ring homomorphism $\Psi: \Zomega \to \ZZ/n\ZZ$ defined by $\Psi(a + b\omega) = a + b\lambda \bmod n$ (with $\omega = e^{2\pi i/3}$, $\omega^2+\omega+1=0$) has principal kernel ideal $(\pi_{\ker}) \subset \Zomega$ generated by $\pi_{\ker} = A_n + B_n \omega$, where
+\[
+A_n = -64502973549206556628585045361533709077, \qquad B_n = 303414439467246543595250775667605759171,
+\]
+satisfying $A_n^2 - A_n B_n + B_n^2 = n$ and $A_n + B_n \lambda \equiv 0 \pmod{n}$. The unit group $\musix = \{\pm 1, \pm \omega, \pm \omega^2\}$ of $\Zomega$ maps under $\Psi$ to $\{+1, +\lambda, +\lambda^2, -1, -\lambda, -\lambda^2\} \bmod n$.
+
+\begin{proposition}[Backtrack-Free 129-Layer $\musix$-Spin Expansion (Theorem BB)]
+\label{prop:mu6_129}
+Every 256-bit \secp{} scalar $k \in \ZZ/n\ZZ$ admits an exact, backtrack-free $O(129)$-step Eisenstein radix-2 expansion over $\musix$:
+\begin{equation}
+\label{eq:mu6_expansion}
+k \equiv \sum_{i=0}^{128} \zeta_i 2^i \pmod{n}, \qquad \zeta_i \in \musix = \{+1, +\lambda, +\lambda^2, -1, -\lambda, -\lambda^2\}.
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Define the hexagonal norm on $\Zomega$ by $\norm{a+b\omega}_{\mathrm{hex}} = \max(|a|, |b|, |a-b|)$. Every unit $u \in \musix$ has $\norm{u}_{\mathrm{hex}} = 1$. Rounding $k \bar{\pi}_{\ker}/n$ (where $\bar{\pi}_{\ker} = (A_n - B_n) - B_n \omega$) places $r = k - q\pi_{\ker}$ in the Voronoi cell of $(\pi_{\ker})$, where $\norm{r}_{\mathrm{hex}} \le \sqrt{n} \approx 2^{128}$. Testing the $3\times 3$ neighboring shifts $r + (d_0 + d_1\omega)\pi_{\ker}$ for $(d_0, d_1) \in \{-1,0,1\}^2$ guarantees an odd representative $r^{(0)} \in \Zomega \setminus 2\Zomega$ with $\norm{r^{(0)}}_{\mathrm{hex}} \le 2^{129}-1$. For any odd $r = a + b\omega \in \Zomega \setminus 2\Zomega$, its parity class $(a \bmod 2, b \bmod 2)$ lies in $\{(1,0), (0,1), (1,1)\}$, matching exactly one antipodal pair $\pm u \in \musix$. Thus $r - u$ and $r + u$ are both divisible by $2$ in $\Zomega$, and their halves $(r-u)/2$ and $(r+u)/2$ differ by $u \in \musix$, so at least one of them remains odd (for steps $i < 127$) while satisfying
+\[
+\norm{\frac{r \pm u}{2}}_{\mathrm{hex}} \le \frac{\norm{r}_{\mathrm{hex}} + 1}{2}.
+\]
+By induction, after $128$ contractions starting from $\norm{r^{(0)}}_{\mathrm{hex}} \le 2^{129}-1$, we reach $\norm{r^{(128)}}_{\mathrm{hex}} = 1$, i.e., $r^{(128)} \in \musix$, without backtracking. We verified exact reconstruction on $200$ fresh unseeded 256-bit scalars with $100\%$ pass rate.
+\end{proof}
+
+\paragraph{Scenario A2 (Scattered $\musix$-Spin Leakage).}
+In GLV/Eisenstein scalar multiplication~\cite{gallant2001faster}, each layer selects a signed endomorphism digit $\zeta_{m,i} \in \musix$. If a side channel leaves $u = u_1 + u_2$ scattered spin layers unknown across two signatures $(k_1, k_2)$, substituting~\eqref{eq:mu6_expansion} into~\eqref{eq:two_sig_elim} yields a radix-6 modular subset-sum problem over $6^u$ states:
+\begin{equation}
+\label{eq:mu6_subset_sum}
+\sum_{j=0}^{u-1} \zeta_j w_j \equiv T \pmod{n}, \qquad \zeta_j \in \{+1, +\lambda, +\lambda^2, -1, -\lambda, -\lambda^2\}.
+\end{equation}
+
+\subsection{Multi-Signature HNP Lattice Formulation (Scenarios B1 and B2)}
+Suppose an adversary observes $M \in \{4, 8, 16\}$ ECDSA signatures $(r_i, s_i, z_i)_{i=0}^{M-1}$ where the top $L$ MSBs of each nonce $k_i$ leak (Scenario B1), leaving $\ell = 256 - L$ unknown LSBs $k_i^{\text{low}} \in [0, 2^\ell)$. Rewriting~\eqref{eq:ecdsa_core} with $k_i = k_i^{\text{high}} + k_i^{\text{low}}$ gives
+\begin{equation}
+\label{eq:hnp_congruence}
+k_i^{\text{low}} \equiv t_i d^* + u_i \pmod{n}, \qquad t_i = s_i^{-1} r_i \bmod n, \quad u_i = (s_i^{-1} z_i - k_i^{\text{high}}) \bmod n.
+\end{equation}
+With scaling factor $S = 2^L$, we construct the $(M+1)$-dimensional Boneh--Venkatesan / Howgrave-Graham--Smart integer lattice $\Lambda_{\text{HNP}}$ generated by the rows of
+\begin{equation}
+\label{eq:hnp_basis}
+\mat{B}_{\text{HNP}} =
+\begin{pmatrix}
+n S & 0 & \cdots & 0 & 0 \\
+0 & n S & \cdots & 0 & 0 \\
+\vdots & \vdots & \ddots & \vdots & \vdots \\
+0 & 0 & \cdots & n S & 0 \\
+t_0 S & t_1 S & \cdots & t_{M-1} S & 1
+\end{pmatrix} \in \ZZ^{(M+1)\times(M+1)}.
+\end{equation}
+Let $q_i = \lfloor (t_i d^* + u_i) / n \rfloor$ be the modular wrap quotients. Then the integer vector $\vect{c}_{\text{true}} = (-q_0, \dots, -q_{M-1}, d^*) \in \ZZ^{M+1}$ maps to
+\[
+\vect{v}_{\text{true}} = \vect{c}_{\text{true}} \mat{B}_{\text{HNP}} = \bigl((k_0^{\text{low}} - u_0)S,\; \dots,\; (k_{M-1}^{\text{low}} - u_{M-1})S,\; d^*\bigr).
+\]
+Setting the centered target $\vect{y} = \bigl(-u_0 S + 2^{255}, \dots, -u_{M-1} S + 2^{255}, 2^{255}\bigr) \in \RR^{M+1}$, the exact error vector $\vect{e} = \vect{v}_{\text{true}} - \vect{y}$ satisfies $|e_i| \le 2^{255}$ in every coordinate because $0 \le k_i^{\text{low}} S < 2^{256}$ and $0 < d^* < n < 2^{256}$.
+
+In \textbf{Scenario B2 (Scattered Corrupted-MSB Windows)}, $W_{\text{sc}}$ bits at scattered positions $(s_j, p_j)$ inside the $L$-bit MSB prefixes are dropped or corrupted by side-channel noise. Writing $k_i = k_i^{\text{known}} + k_i^{\text{low}} + \sum_{(i, p) \in \mathcal{W}} b_{i,p} 2^p$, we extend~\eqref{eq:hnp_basis} into a $(M+1+W_{\text{sc}})$-dimensional bit-expanded HNP lattice by appending $W_{\text{sc}}$ rows, where row $M+1+j$ places $-2^{p_j} S$ in column $s_j$ and $2^{256}$ on its diagonal $(M+1+j, M+1+j)$. Centering the extra target coordinates at $2^{255}$ maps each binary unknown $b_{i,p} \in \{0,1\}$ to a Rademacher error $\pm 2^{255}$.
+
+\subsection{Zero-Illusion Blind Verification Protocol}
+Every experiment in this paper enforces three strict cryptographic verification invariants:
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+    \item \textbf{Unseeded Cryptographic Entropy:} All 256-bit keys $d^*$ and nonces $k_i$ are generated freshly via OS CSPRNG (\texttt{/dev/urandom} + \texttt{secrets.token\_bytes}) hashed through SHA-256 and reduced into $[1, n-1]$.
+    \item \textbf{Strictly Blind Solvers:} Neither Engine~1 nor Engine~2 receives $d^*$ or any ground-truth distance; Engine~2 infers all box radii exclusively from the public reduced basis inverse $\mat{R}^{-1}$.
+    \item \textbf{Dual Independent Public-Key Verification:} Every recovered scalar $d_{\text{rec}}$ is validated independently in pure Python affine arithmetic and in our C11/arm64 Solinas implementation via $[d_{\text{rec}}]G = \PK$, alongside exact equality $d_{\text{rec}} = d^*$.
+\end{enumerate}
+
+% ==============================================================================
+\section{Anatomy of Lattice Collapse on Scattered Nonces}
+\label{sec:lattice_collapse}
+% ==============================================================================
+
+Before presenting our unified solvers, we prove \emph{why} standalone lattice reduction suffers $0\%$ collapse on realistic two-signature scattered nonce leakage (\eqref{eq:binary_subset_sum}) even at modest entropy $U = 40$. Two distinct structural barriers act in concert.
+
+\subsection{Wall 1: Contiguous-Envelope 3B HNP-LLL Minkowski Failure}
+A natural first formulation of~\eqref{eq:two_sig_elim} treats the unknown components $k_1^{\text{unk}} = \sum_{p \in \mathcal{P}_1} b_{1,p} 2^p$ and $k_2^{\text{unk}} = \sum_{p \in \mathcal{P}_2} b_{2,p} 2^p$ as two bounded integers inside a $4\times 4$ Kannan embedding lattice $\Lambda_{\text{3B}}$:
+\[
+\mat{B}_{\text{3B}} =
+\begin{pmatrix}
+S_3 n & 0 & 0 & 0 \\
+S_3 c_1 & 1 & 0 & 0 \\
+S_3 c_2 & 0 & 1 & 0 \\
+(-S_3 T) \bmod (S_3 n) & 0 & 0 & W_{\max}
+\end{pmatrix},
+\qquad W_{\max} = \max\bigl(2^{\max(\mathcal{P}_1)+1},\; 2^{\max(\mathcal{P}_2)+1}\bigr),
+\]
+with scaling $S_3 = 2^8$.
+
+\begin{theorem}[Contiguous-Envelope Minkowski Wall]
+\label{thm:envelope_wall}
+When $\mathcal{P}_1, \mathcal{P}_2 \subset \{0,\dots,255\}$ are uniformly scattered subsets of size $u_1 = u_2 = U/2 \ge 20$, the expected span satisfies $\mathbb{E}[\max(\mathcal{P}_m)] = 256 - \frac{257}{u_m+1} \ge 243.8$ (exceeding $250$ for $U \ge 56$). Restricting to the 3-dimensional modular kernel sublattice $\Lambda_{\text{3B}}^{(0)} = \{\vect{v} \in \Lambda_{\text{3B}} : v_0 = 0\}$ of determinant $n W_{\max}$, Minkowski's first theorem gives
+\begin{equation}
+\lambda_1\bigl(\Lambda_{\text{3B}}^{(0)}\bigr) \le \sqrt{3}\,(n W_{\max})^{1/3} \approx \sqrt{3}\, 2^{(256 + \log_2 W_{\max})/3} \approx 2^{169.8} \ll W_{\max} \approx 2^{250+}.
+\end{equation}
+Because the planted target vector $(0, k_1^{\text{unk}}, k_2^{\text{unk}}, W_{\max})$ has norm $\ge W_{\max}$, it exceeds the shortest nonzero lattice vector by over $80$ bits, causing 3B contiguous-envelope HNP-LLL to collapse to $0\%$ across all $U \ge 40$.
+\end{theorem}
+
+\subsection{Wall 2: The Bit-Adjacency Spurious Short Vector Trap \texorpdfstring{$(-2,+1)$}{(-2,+1)}}
+To bypass the envelope blowup of \Cref{thm:envelope_wall}, one encodes~\eqref{eq:binary_subset_sum} in individual bit coordinates via the centered Ising map $x_j = 2 b_j - 1 \in \{-1, +1\}$~\cite{deweger1987solving,schnorr1994lattice}. Setting $\tilde{w}_j \equiv 2^{-1} w_j \pmod{n}$ and $T_c \equiv T - \sum_{j=0}^{U-1} \tilde{w}_j \pmod{n}$ transforms~\eqref{eq:binary_subset_sum} into $\sum_{j=0}^{U-1} \tilde{w}_j x_j \equiv T_c \pmod{n}$, encoded in the $(U+2)$-dimensional Ising Kannan lattice $\Lambda_{\text{Ising}}$:
+\begin{equation}
+\label{eq:ising_basis}
+\mat{B}_{\text{Ising}} =
+\begin{pmatrix}
+S n & 0 & \cdots & 0 & 0 \\
+S \tilde{w}_0 & 1 & \cdots & 0 & 0 \\
+\vdots & \vdots & \ddots & \vdots & \vdots \\
+S \tilde{w}_{U-1} & 0 & \cdots & 1 & 0 \\
+(-S T_c) \bmod (S n) & 0 & \cdots & 0 & 1
+\end{pmatrix} \in \ZZ^{(U+2)\times(U+2)},
+\end{equation}
+with $S = 4$. The planted solution vector $\vect{v}^* = (0, x_0, \dots, x_{U-1}, 1) \in \Lambda_{\text{Ising}}$ has exact Euclidean norm
+\begin{equation}
+\label{eq:ising_target_norm}
+\norm{\vect{v}^*}_2 = \sqrt{U + 1}.
+\end{equation}
+For generic i.i.d.\ uniform subset-sum weights $w_j \xleftarrow{\$} \ZZ/n\ZZ$, the Gaussian heuristic predicts $\lambda_1(\Lambda_{\text{Ising}}) \approx \sqrt{\frac{U+2}{2\pi e}} (Sn)^{1/(U+2)}$, which remains well above $\sqrt{U+1}$ for $U \le 64$. \emph{Crucially, however, scattered ECDSA nonce weights are algebraically correlated:} within each signature $m \in \{1,2\}$, they obey $w_j = c_m 2^{p_j} \bmod n$.
+
+\begin{theorem}[Bit-Adjacency Spurious Short Vector Trap]
+\label{thm:spurious_trap}
+Let $\mathcal{P}_1, \mathcal{P}_2 \subset \{0,\dots,255\}$ be independent uniformly random subsets of sizes $u_1 = \lfloor U/2 \rfloor$ and $u_2 = \lceil U/2 \rceil$ representing scattered unknown bit positions in $k_1$ and $k_2$.
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+    \item \textbf{Exact Spurious Kernel Vectors:} Whenever two unknown positions in the same nonce have gap $g = p_{j+1} - p_j \ge 1$, their Ising weights satisfy $\tilde{w}_{j+1} \equiv 2^g \tilde{w}_j \pmod{n}$. Hence $\Lambda_{\text{Ising}}$ contains an exact nonzero kernel vector
+    \begin{equation}
+    \label{eq:spurious_vec}
+    \vect{v}_{\text{gap}}(g) = (0,\; \dots,\; \underbrace{-2^g}_{\text{coord } j+1},\; \underbrace{+1}_{\text{coord } j+2},\; \dots,\; 0) \in \Lambda_{\text{Ising}}
+    \end{equation}
+    of Euclidean norm $\norm{\vect{v}_{\text{gap}}(g)}_2 = \sqrt{4^g + 1}$. In particular, adjacent bits ($g=1$) produce $(-2,+1)$ of norm $\sqrt{5} \approx 2.236$, and gap-$2$ bits ($g=2$) produce $(-4,+1)$ of norm $\sqrt{17} \approx 4.123$---both strictly shorter than $\norm{\vect{v}^*}_2 = \sqrt{U+1}$ for all $U \ge 17$.
+    \item \textbf{Exact Combinatorial Collision Probability:} For one nonce with $u$ scattered unknown positions in $\{0,\dots,255\}$, the exact probability of at least one adjacent pair ($g=1$) and at least one gap-$\le 2$ pair ($g \in \{1,2\}$) are
+    \begin{equation}
+    \label{eq:prob_adj}
+    P_{\text{adj}}(u) = 1 - \frac{\binom{257 - u}{u}}{\binom{256}{u}},
+    \qquad
+    P_{\text{gap}\le 2}(u) = 1 - \frac{\binom{258 - 2u}{u}}{\binom{256}{u}}.
+    \end{equation}
+    Across two independent nonces $(u_1, u_2)$, the joint probability that $\Lambda_{\text{Ising}}$ contains at least one $(-2,+1)$ vector of norm $\sqrt{5}$ is $P_{\text{adj}}^{(2)} = 1 - (1 - P_{\text{adj}}(u_1))(1 - P_{\text{adj}}(u_2))$, and the expected number of distinct $(-2,+1)$ kernel vectors is
+    \begin{equation}
+    \label{eq:exp_adj}
+    E_{\text{adj}}(u_1, u_2) = \frac{u_1(u_1 - 1) + u_2(u_2 - 1)}{256}.
+    \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Since $\tilde{w}_{j+1} = 2^{-1} c_m 2^{p_j + g} \equiv 2^g \tilde{w}_j \pmod{n}$, there exists $q \in \ZZ$ such that $-2^g \tilde{w}_j + \tilde{w}_{j+1} + q n = 0$. Therefore, the integer row combination $-2^g \vect{b}_{j+1} + \vect{b}_{j+2} + q \vect{b}_0 \in \Lambda_{\text{Ising}}$ vanishes in column $0$ and equals~\eqref{eq:spurious_vec}, with norm $\sqrt{(-2^g)^2 + 1^2} = \sqrt{4^g + 1}$. For~\eqref{eq:prob_adj}, the number of $u$-subsets of $\{0,\dots,255\}$ with minimum pairwise spacing $\ge d$ equals $\binom{256 - (d-1)(u-1)}{u}$ by standard stars-and-bars bijections; substituting $d=2$ yields $\binom{257-u}{u}$ and $d=3$ yields $\binom{258-2u}{u}$. Finally, each of the $255$ consecutive pairs $\{p, p+1\} \subset \{0,\dots,255\}$ occurs in $\mathcal{P}_m$ with probability $\binom{254}{u_m-2}/\binom{256}{u_m} = \frac{u_m(u_m-1)}{256 \cdot 255}$; summing over all $255$ pairs and both nonces gives~\eqref{eq:exp_adj}.
+\end{proof}
+
+\subsection{Spurious Coset Proliferation and Gram--Schmidt Profile Distortion}
+\Cref{tab:spurious_probs} tabulates the exact combinatorial quantities of \Cref{thm:spurious_trap} across $U \in \{32,\dots,72\}$. Even at $U=40$, a random scattered two-signature instance contains an expected $2.97$ vectors of norm $\sqrt{5}$ (with $95.97\%$ probability of $\ge 1$, and $99.88\%$ probability of $\ge 1$ vector of norm $\le \sqrt{17}$). At $U=64$ and $U=68$, the lattice is flooded by $7.75$ and $8.77$ independent $(-2,+1)$ vectors, each $3.6\times$--$3.7\times$ shorter than $\vect{v}^*$.
+
+\begin{table}[t]
+\centering
+\caption{Exact combinatorial probabilities and multiplicities of the Bit-Adjacency Spurious Short Vector Trap (\Cref{thm:spurious_trap}) for uniformly scattered unknown bit positions in $[0,255]$ across two \secp{} nonces ($u_1=u_2=U/2$).}
+\label{tab:spurious_probs}
+\footnotesize
+\setlength{\tabcolsep}{5.5pt}
+\begin{tabular}{@{}c c c c c c c@{}}
+\toprule
+$U$ & $u_1=u_2$ & Single-Nonce & 2-Sig Joint & 2-Sig Joint & Expected \# of & Target / Trap \\
+(bits) & & $P_{\mathrm{adj}}(u)$ & $P_{\mathrm{adj}}^{(2)}$ ($\norm{\cdot}=\sqrt{5}$) & $P_{\mathrm{gap}\le 2}^{(2)}$ ($\norm{\cdot}\le\sqrt{17}$) & $(-2,+1)$ Vectors & $\sqrt{U+1}/\sqrt{5}$ \\
+\midrule
+32 & 16 & 63.08\% & 86.37\% & 98.37\% & 1.88 & $2.57\times$ \\
+40 & 20 & 79.91\% & \textbf{95.97\%} & \textbf{99.88\%} & 2.97 & $2.86\times$ \\
+48 & 24 & 90.68\% & \textbf{99.13\%} & \textbf{99.996\%} & 4.31 & $3.13\times$ \\
+56 & 28 & 96.35\% & \textbf{99.87\%} & $>99.9999\%$ & 5.91 & $3.38\times$ \\
+60 & 30 & 97.86\% & \textbf{99.95\%} & $>99.9999\%$ & 6.80 & $3.49\times$ \\
+64 & 32 & 98.80\% & \textbf{99.99\%} & $>99.9999\%$ & 7.75 & $3.61\times$ \\
+68 & 34 & 99.36\% & \textbf{99.996\%} & $>99.9999\%$ & 8.77 & $3.71\times$ \\
+72 & 36 & 99.67\% & \textbf{99.999\%} & $>99.9999\%$ & 9.84 & $3.82\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{corollary}[Coset Ambiguity and BKZ-20 Failure Mechanism]
+\label{cor:bkz_collapse}
+Suppose $\Lambda_{\mathrm{Ising}}$ contains $r$ disjoint adjacent pairs $\vect{v}_{\mathrm{gap}}^{(1)}, \dots, \vect{v}_{\mathrm{gap}}^{(r)}$ of norm $\sqrt{5}$. During LLL and BKZ-20 reduction:
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+    \item The $r$ spurious vectors (together with gap-2 vectors $(-4,+1)$ and higher short combinations) occupy the leading basis slots $\vect{b}_1, \dots, \vect{b}_m$ with Gram--Schmidt norms $\norm{\vect{b}_i^*}_2 \approx \sqrt{5}$, depressing the geometric average of early Gram--Schmidt norms while forcing compensating inflation in trailing blocks because $\prod_i \norm{\vect{b}_i^*}_2 = S n$ is invariant.
+    \item Moreover, for every bit $j$ belonging to an adjacent pair where $x_j = -x_{j+1}$, the shifted lattice vector $\vect{v}^* \pm \vect{v}_{\mathrm{gap}}^{(i)}$ has norm $\sqrt{U+1}$ or $\sqrt{U+5}$ (nearly indistinguishable from $\vect{v}^*$) while failing the $\{-1,+1\}^U$ Ising coordinate check (containing $\pm 3$). Consequently, LLL($0.75$), LLL($0.99$), and BKZ-20 fail to isolate $\vect{v}^*$ across all $U \in \{40,\dots,72\}$. Even on artificially spaced positions with minimum gap $g \ge 7$ (unrealistic for physical side channels), the subset-sum density $U/\log_2 n = 72/256$ hits the practical LLL($0.99$) Hermite wall at $U=72$.
+\end{enumerate}
+\end{corollary}
+
+% ==============================================================================
+\section{Engine 1: Lock-Free 8-Core Sliced 4-List Schroeppel--Shamir (SS4) and Eisenstein \texorpdfstring{$\musix$}{mu6}-Spin Solver}
+\label{sec:engine1}
+% ==============================================================================
+
+To eliminate all dependence on bit-position geometry, Engine~1 solves general mixed-radix 256-bit modular subset-sum problems modulo $n$:
+\begin{equation}
+\label{eq:mixed_radix_ss4}
+\sum_{m=0}^{V-1} \chi_{m, d_m} \equiv T \pmod{n}, \qquad d_m \in \{0, 1, \dots, \rho_m - 1\}, \quad 2 \le \rho_m \le 32.
+\end{equation}
+Setting $\rho_m = 2$ solves Scenario A1 (scattered binary bits, up to $V = U = 68$, space $2^{68}$), while setting $\rho_m = 6$ solves Scenario A2 (scattered Eisenstein $\musix$-spin layers, up to $V = u = 24$, space $6^{24}$).
+
+\subsection{Balanced 4-Way Partitioning and Carry-Complete Modular Slicing}
+Following Schroeppel and Shamir~\cite{schroeppel1981algorithm}, Engine~1 partitions the $V$ variables into four contiguous quarters $Q_0, Q_1, Q_2, Q_3$ balancing $\sum_{m \in Q_q} \log_2 \rho_m \approx \frac{1}{4}\sum_{m=0}^{V-1} \log_2 \rho_m$ subject to $|Q_q| \le 2^{17} = 131{,}072$. It evaluates four exact 256-bit modular quarter tables:
+\begin{align*}
+\mathcal{A} &= \left\{ \sum_{m \in Q_0} \chi_{m, d_m} \bmod n \right\}, &
+\mathcal{B} &= \left\{ \sum_{m \in Q_1} \chi_{m, d_m} \bmod n \right\}, \\
+\mathcal{C} &= \left\{ \left(T - \sum_{m \in Q_2} \chi_{m, d_m}\right) \bmod n \right\}, &
+\mathcal{D} &= \left\{ \left(-\sum_{m \in Q_3} \chi_{m, d_m}\right) \bmod n \right\}.
+\end{align*}
+Any solution to~\eqref{eq:mixed_radix_ss4} corresponds bijectively to a 4-tuple $(a, b, c, d) \in \mathcal{A}\times\mathcal{B}\times\mathcal{C}\times\mathcal{D}$ satisfying
+\begin{equation}
+\label{eq:ss4_collision}
+(a + b) \bmod n = (c + d) \bmod n.
+\end{equation}
+
+Instead of materializing all $|\mathcal{A}||\mathcal{B}|$ sums ($512\text{ GB}$ at $U=68$ in naive 2-list MITM), we partition the collision space into $M = 2^B$ independent slices ($B \in [4, 16]$, $M \le 65{,}536$) indexed by the bottom $B$ bits $z_0 = ((a+b) \bmod n) \bmod 2^B$, choosing $M$ so that the expected pairs per slice satisfies $\lceil \max(|\mathcal{A}||\mathcal{B}|, |\mathcal{C}||\mathcal{D}|) / M \rceil \le 2^{18} = 262{,}144$.
+
+Because $n$ is prime rather than a power of two, modular wraparound subtracts $n_0 = n \bmod 2^{64} = \texttt{0xBFD25E8CD0364141}$ from the low limb whenever $a + b \ge n$. The following lemma guarantees exact, carry-complete enumeration with zero missed collisions while pruning roughly half of every bucket.
+
+\begin{lemma}[Carry-Complete Two-Pass Slicing ($L_0 / L_1$ and $R_0 / R_1$)]
+\label{lem:carry_complete}
+Represent each $x \in [0, n-1]$ by its bottom and top 64-bit limbs $(x_{\mathrm{lo}}, x_{\mathrm{hi}})$ (so $x = x_{\mathrm{hi}} 2^{192} + \cdots + x_{\mathrm{lo}}$), and set $r_x = x_{\mathrm{lo}} \bmod 2^B$ and $n_{0,B} = n_0 \bmod 2^B$. Fix a slice residue $z_0 \in \{0, \dots, 2^B - 1\}$. Then $(a + b) \bmod n \equiv z_0 \pmod{2^B}$ holds \emph{only if} one of two mutually exclusive cases holds:
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \textbf{Pass $L_0$ (No Wrap, $a + b < n$):} Necessarily $r_A \equiv (z_0 - r_B) \pmod{2^B}$, the low 64-bit limb of $(a+b)\bmod n$ is $a_{\mathrm{lo}} + b_{\mathrm{lo}} \pmod{2^{64}}$, and since $n < 2^{256}$, the top limb satisfies $a_{\mathrm{hi}} \le (2^{64}-1) - b_{\mathrm{hi}} = \neg b_{\mathrm{hi}}$.
+    \item \textbf{Pass $L_1$ (Single Wrap, $n \le a + b < 2n$):} Necessarily $r_A \equiv (z_0 + n_{0,B} - r_B) \pmod{2^B}$, the low 64-bit limb of $(a+b)\bmod n$ is $a_{\mathrm{lo}} + b_{\mathrm{lo}} - n_0 \pmod{2^{64}}$, and since the top 64-bit limb of $n$ is $2^{64}-1$, the top limb satisfies $a_{\mathrm{hi}} \ge \max(0,\, 2^{64} - 2 - b_{\mathrm{hi}})$.
+\end{itemize}
+Symmetrically, $(c+d)\bmod n$ decomposes into exact passes $R_0$ ($c+d < n$) and $R_1$ ($c+d \ge n$).
+\end{lemma}
+
+\begin{proof}
+Since $0 \le a, b < n$, we have $0 \le a+b < 2n$, so $(a+b)\bmod n$ equals $a+b$ if $a+b < n$ and $a+b-n$ if $a+b \ge n$. Reducing modulo $2^B$ and modulo $2^{64}$ yields the exact bucket indices $r_{A_0}, r_{A_1}$ and exact 64-bit low limbs. For the top-limb bounds: if $a_{\mathrm{hi}} > \neg b_{\mathrm{hi}}$, then $a_{\mathrm{hi}} + b_{\mathrm{hi}} \ge 2^{64}$, implying $a+b \ge 2^{256} > n$, which excludes $L_0$. Conversely, if $b_{\mathrm{hi}} < 2^{64}-1$ and $a_{\mathrm{hi}} \le 2^{64}-3-b_{\mathrm{hi}}$, then $a < (a_{\mathrm{hi}}+1)2^{192}$ and $b < (b_{\mathrm{hi}}+1)2^{192}$ imply $a+b < (a_{\mathrm{hi}}+b_{\mathrm{hi}}+2)2^{192} \le (2^{64}-1)2^{192} < n$, strictly excluding $L_1$.
+\end{proof}
+
+Sorting every bucket of $\mathcal{A}$ and $\mathcal{C}$ in ascending order of \texttt{hi} (via insertion/Shell sort during build) converts \Cref{lem:carry_complete} into an immediate early-exit scan: Pass $L_0$ walks forward from bucket start and terminates upon \texttt{A[ia].hi > \textasciitilde b\_hi}, while Pass $L_1$ walks backward from bucket end and terminates upon \texttt{A[ia].hi < min\_a\_hi}.
+
+\subsection{Exact 4-Limb CIOS Montgomery \texorpdfstring{$\bmod\,n$}{mod n} Arithmetic for \texorpdfstring{$\musix$}{mu6}-Spin Mode}
+To support native Eisenstein $\musix$-spin mode (\texttt{ecdsa\_unified\_ss4\_solve\_mu6}) without external multiprecision libraries, Engine~1 implements exact 4-limb Coarsely Integrated Operand Scanning (CIOS) Montgomery multiplication~\cite{montgomery1985modular,koc1996analyzing} modulo the \secp{} group order $n$. With Montgomery radix $R = 2^{256}$, precomputed constants $R^2 \bmod n$ and $-n^{-1} \bmod 2^{64} = \texttt{0x4B0DFF665588B13F}$ (listed in \Cref{app:constants}), \texttt{sc\_mont\_mul\_n} computes $a \cdot b \cdot 2^{-256} \bmod n$ in four interleaved multiply-accumulate/reduce rounds using native \texttt{\_\_uint128\_t} arm64 \texttt{UMULH}/\texttt{MUL} instructions, followed by a single conditional addition of $2^{256}-n$. Computing $a \cdot b \bmod n$ then requires just two CIOS calls (\texttt{mont(mont(a,b), R2)}), generating all six Eisenstein choices $\{\pm w_m, \pm\lambda w_m, \pm\lambda^2 w_m\} \bmod n$ per variable in microseconds.
+
+\subsection{Microarchitectural Design, Prefetch Ring, and False-Positive Analysis}
+Achieving $460\text{M}$ modular pairs/s across 8 Apple M1 Pro cores inside $<27\text{ MB}$ RAM requires careful alignment with the ARM64 cache hierarchy:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+    \item \textbf{Compact 16-Byte \texttt{lh128\_t} Buckets \& Non-Empty Index:} After evaluating each quarter table in a single reusable \texttt{tmp\_u256} buffer (freed before search starts), Engine~1 keeps only the 16-byte \texttt{(lo, hi)} pair (\texttt{d[0]}, \texttt{d[3]}). For $\mathcal{B}$ and $\mathcal{D}$, a compact array \texttt{ne\_bucket\_t} records only non-empty buckets \texttt{(r, start, end)}, skipping empty slots when $M = 65{,}536$.
+    \item \textbf{Per-Thread Generation-Tagged L2 Hash Table + NEON Zeroing:} Each worker owns a private open-addressing \texttt{uint32\_t} hash table of capacity $\mathrm{ht\_cap} \le 2^{19} = 524{,}288$ ($2\text{ MB}$, load factor $\le 0.5$, fitting inside M1 Pro's 12\,MB shared L2 cache). Bits $[31..24]$ store an 8-bit slice generation tag \texttt{gen8}, while bits $[23..0]$ store a 24-bit fingerprint. Advancing \texttt{gen8++} resets the entire hash table in $O(1)$ time per slice; only once every $255$ slices does the thread invoke a 4$\times$-unrolled arm64 NEON \texttt{vst1q\_u64} routine (\texttt{neon\_zero\_u64}) to clear stale tags.
+    \item \textbf{Single-Multiply Fibonacci Hash \& 16-Deep Software Prefetch Ring:} Each modular low limb $z_{\mathrm{lo}}$ is hashed in one 64-bit arm64 \texttt{MUL} instruction:
+    \[
+    h = \bigl((z_{\mathrm{lo}} \gg B) \oplus (z_{\mathrm{lo}} \gg (B+23))\bigr) \cdot \texttt{0x9E3779B97F4A7C15}.
+    \]
+    To hide L2/L3 random-access latency ($\sim 12\text{--}20$ cycles on Apple Silicon), both LHS insertions and RHS probes stream through a 16-slot circular software prefetch ring (\texttt{SS4\_PF\_DEPTH = 16}), issuing \texttt{\_\_builtin\_prefetch(\&ht[pos], rw, 1)} 16 pairs ahead of the actual table read/write.
+    \item \textbf{Lock-Free Work Stealing \& Exact 256-Bit Quad Verification:} Worker threads claim slices via \texttt{atomic\_fetch\_add\_explicit(\&next\_slice, 1, memory\_order\_relaxed)}. On a 24-bit tag hit, \texttt{ss4\_verify\_hit\_exact} checks full 64-bit \texttt{lo} equality and top-limb compatibility (\texttt{diff\_hi + 3 <= 6}) before recomputing exact 256-bit quarter sums via \texttt{eval\_quarter\_single\_u256} and verifying $v_A + v_B \equiv v_C + v_D \pmod{n}$ using NEON \texttt{veorq\_u64}/\texttt{vorrq\_u64}.
+\end{enumerate}
+
+\begin{proposition}[Negligible False-Positive Verification Overhead]
+\label{prop:ss4_fp}
+With hash table capacity $\mathrm{ht\_cap} = 2^{h}$ ($h = 19$ at $U=68$), 24-bit tag length, and $P \le 2^{18}$ expected LHS and RHS pairs per slice, the probability that a random non-matching RHS pair triggers \texttt{ss4\_verify\_hit\_exact} is at most $P \cdot 2^{-(h + 24)} \le 2^{-25}$, yielding $\mathbb{E}[\text{false hits/slice}] = P^2 \cdot 2^{-(h+24)} \le 2^{36-43} = 2^{-7} \approx 0.0078$. Thus exact 256-bit verification executes on fewer than $1\%$ of slices, contributing $<0.01\%$ to total runtime.
+\end{proposition}
+
+\begin{algorithm}[t]
+\caption{Lock-Free Carry-Complete Sliced 4-List Schroeppel--Shamir (\texttt{ss4\_slice\_worker})}
+\label{alg:ss4}
+\begin{algorithmic}[1]
+\Require Bucketed \texttt{hi}-sorted tables $(A, A_{\text{off}})$, $(B, B_{\text{ne}})$, $(C, C_{\text{off}})$, $(D, D_{\text{ne}})$; slice count $M = 2^B$; thread-local hash table $\mathrm{ht}[0..\mathrm{cap}-1]$; generation counter $\mathrm{gen}_8 \gets 0$.
+\While{$\neg \mathrm{atomic\_load}(\mathrm{found})$}
+    \State $z_0 \gets \mathrm{atomic\_fetch\_add}(\mathrm{next\_slice}, 1)$;\; \textbf{if} $z_0 \ge M$ \textbf{then break}
+    \State $\mathrm{gen}_8 \gets \mathrm{gen}_8 + 1$;\; \textbf{if} $\mathrm{gen}_8 = 256$ \textbf{then} \Call{NEONZero}{$\mathrm{ht}$}; $\mathrm{gen}_8 \gets 1$
+    \State $\mathrm{gen}_{\mathrm{hi}} \gets \mathrm{gen}_8 \ll 24$; initialize 16-deep LHS prefetch ring $Q_{\mathrm{LHS}}$
+    \For{each $(r_B, s_B, e_B) \in B_{\text{ne}}$} \Comment{\textbf{Pass $L_0$ ($A+B < n$)}}
+        \State $r_{A_0} \gets (z_0 - r_B) \bmod 2^B$;\; scan $i_b \in [s_B, e_B)$, $i_a \in [A_{\text{off}}[r_{A_0}], A_{\text{off}}[r_{A_0}+1])$
+        \State \textbf{if} $A[i_a].\mathrm{hi} > \neg B[i_b].\mathrm{hi}$ \textbf{then break} \Comment{Exact early exit (\Cref{lem:carry_complete})}
+        \State $h \gets \Call{FibHash64}{A[i_a].\mathrm{lo} + B[i_b].\mathrm{lo},\, B}$; prefetch $\mathrm{ht}[h \gg \mathrm{shift}]$; push/flush $Q_{\mathrm{LHS}}$ into $\mathrm{ht}$
+    \EndFor
+    \For{each $(r_B, s_B, e_B) \in B_{\text{ne}}$} \Comment{\textbf{Pass $L_1$ ($A+B \ge n$)}}
+        \State $r_{A_1} \gets (z_0 + n_{0,B} - r_B) \bmod 2^B$;\; scan $i_b \in [s_B, e_B)$, $i_a$ downward from $A_{\text{off}}[r_{A_1}+1]-1$
+        \State \textbf{if} $A[i_a].\mathrm{hi} < \max(0, 2^{64}-2-B[i_b].\mathrm{hi})$ \textbf{then break}
+        \State $h \gets \Call{FibHash64}{A[i_a].\mathrm{lo} + B[i_b].\mathrm{lo} - n_0,\, B}$; prefetch and insert via $Q_{\mathrm{LHS}}$
+    \EndFor
+    \State Drain remaining $\le 16$ entries of $Q_{\mathrm{LHS}}$ into $\mathrm{ht}$
+    \State Execute symmetric \textbf{Pass $R_0$} ($C+D < n$) and \textbf{Pass $R_1$} ($C+D \ge n$) probing $\mathrm{ht}$ via 16-deep ring $Q_{\mathrm{RHS}}$
+    \If{tag match $\mathrm{ht}[p] = \mathrm{gen}_{\mathrm{hi}} \mid \mathrm{tag}_{24}$ in $R_0$ or $R_1$}
+        \If{\Call{VerifyFullQuad256}{$z_0, C[i_c], D[i_d]$}}
+            \State Record winning quarter indices $(i_A^*, i_B^*, i_C^*, i_D^*)$;\; $\mathrm{atomic\_store}(\mathrm{found}, 1)$;\; \Return
+        \EndIf
+    \EndIf
+    \State $\mathrm{atomic\_fetch\_add}(\mathrm{slices\_done}, 1)$
+\EndWhile
+\end{algorithmic}
+\end{algorithm}
+
+\begin{theorem}[Exact Complexity and Peak Memory Bound of Engine~1]
+\label{thm:ss4_complexity}
+For a mixed-radix space of cardinality $N = \prod_{m=0}^{V-1} \rho_m$ with balanced quarter sizes $|Q_q| \approx N^{1/4} \le 2^{17}$, slice count $M = 2^B \le 2^{16}$, $T$ threads, and per-thread hash capacity $\mathrm{ht\_cap} \le 2^{19}$, Engine~1 runs in expected time $O(N^{1/2}/T)$ (half-sweep on average before hit) with deterministic peak RAM:
+\begin{equation}
+\label{eq:ss4_ram}
+\mathrm{RAM}_{\mathrm{SS4}} = \underbrace{16 \sum_{q=0}^3 |Q_q|}_{\text{16-B } \texttt{lh128\_t}} + \underbrace{16(M+1)}_{\text{4 offset arrays}} + \underbrace{12(|B_{\mathrm{ne}}| + |D_{\mathrm{ne}}|)}_{\text{non-empty idx}} + \max\!\Bigl(32\max_q|Q_q|,\; 4 T \cdot \mathrm{ht\_cap}\Bigr).
+\end{equation}
+At $U=68$ ($N = 2^{68}$, $|Q_q| = 2^{17}$, $M = 2^{16}$, $T = 8$, $\mathrm{ht\_cap} = 2^{19}$), \eqref{eq:ss4_ram} evaluates to $\le 26.5\text{ MB}$ (measured: \textbf{26.33\,MB}), whereas naive 2-list MITM requires $32 \cdot 2^{34} = 512\text{ GB}$---a memory reduction factor of \textbf{19,914$\times$}.
+\end{theorem}
+
+% ==============================================================================
+\section{Engine 2: Breaking the 256-Bit Multi-Signature HNP Wall via Hybrid BKZ + Curve-MITM}
+\label{sec:engine2}
+% ==============================================================================
+
+We now analyze the multi-signature HNP regime ($M \in \{4, 8, 16\}$ signatures, Scenarios B1 and B2) and show how combining 400-bit MPFR lattice reduction with a strictly blind, public-key-driven elliptic-curve MITM search shatters the 256-bit information-theoretic lattice barrier by up to $+40$ bits.
+
+\subsection{The 256-Bit Information-Theoretic Lattice Barrier}
+\begin{theorem}[Multi-Signature HNP Information-Theoretic Wall]
+\label{thm:hnp_it_wall}
+Consider the $(M+1)$-dimensional HNP lattice $\Lambda_{\mathrm{HNP}}$ of~\eqref{eq:hnp_basis} scaled by $S = 2^L$, and normalize every coordinate by $2^{256}$ so that the target error hypercube becomes $\mathcal{H} = [-\tfrac{1}{2}, \tfrac{1}{2}]^{M+1}$ with unit volume $\vol(\mathcal{H}) = 1$. Since $n \approx 2^{256}$, the normalized lattice determinant satisfies
+\begin{equation}
+\label{eq:hnp_det}
+\detL(\mat{B}_{\mathrm{norm}}) = \frac{(n S)^M \cdot 1}{(2^{256})^{M+1}} \approx \frac{(2^{256+L})^M}{2^{256(M+1)}} = 2^{ML - 256}.
+\end{equation}
+Whenever total leakage $ML < 256$, let $\Delta = 256 - ML > 0$ be the bit deficit below the 256-bit wall. By Blichfeldt--Minkowski counting, the expected number of lattice points inside the target error hypercube $\vect{y}_{\mathrm{norm}} + \mathcal{H}$ is
+\begin{equation}
+\mathbb{E}\bigl[|\Lambda_{\mathrm{norm}} \cap (\vect{y}_{\mathrm{norm}} + \mathcal{H})|\bigr] = \frac{\vol(\mathcal{H})}{\detL(\mat{B}_{\mathrm{norm}})} \approx 2^{\Delta}.
+\end{equation}
+Hence for $\Delta > 0$, the true secret vector $\vect{v}_{\mathrm{true}}$ is no longer uniquely distinguished by Euclidean proximity: standalone LLL, BKZ-20, and even an exact CVP/SVP oracle without access to $[d^*]G = \PK$ fail with probability $1 - O(2^{-\Delta})$.
+\end{theorem}
+
+\subsection{Blind Dual-\texorpdfstring{$\mat{R}^{-1}$}{R\textasciicircum\{-1\}} Uncertainty Box Geometry}
+Rather than expecting lattice reduction to output $d^*$ directly, Engine~2 uses BKZ-20 (block size $\min(D, 20)$ in 400-bit MPFR \texttt{fpylll}) to \emph{compress the 256-bit key entropy into a tight low-volume integer box} centered at Babai's rounding estimate~\cite{babai1986lovasz}.
+
+Let $\mat{R} = \mat{U}\mat{B}_{\mathrm{HNP}} \in \ZZ^{D \times D}$ denote the BKZ-20 reduced basis ($D = M+1$ for Scenario B1; $D = M+1+W_{\text{sc}}$ for Scenario B2). Because column $M$ of $\mat{B}_{\mathrm{HNP}}$ is $(0,\dots,0,1)^T$, entry $R_{j,M}$ directly gives basis row $j$'s secret-key shift modulo $n$:
+\[
+\delta_j = R_{j, M} \bmod n, \qquad j \in \{0, \dots, D-1\}.
+\]
+Computing $\vect{c}_{\mathrm{float}} = \vect{y}\,\mat{R}^{-1}$ in 400-bit MPFR precision and rounding $\vect{c}_0 = \round{\vect{c}_{\mathrm{float}}}$ yields the base key guess $d_0 \equiv \sum_{j=0}^{D-1} c_{0,j} \delta_j \pmod{n}$ and rounding residual $\vect{r}_0 = \vect{c}_0 \mat{R} - \vect{y}$. Since $\vect{v}_{\mathrm{true}} = \vect{c}_{\mathrm{true}}\mat{R} = \vect{y} + \vect{e}$, the \emph{exact integer coordinate offset} $\Delta \vect{c} = \vect{c}_{\mathrm{true}} - \vect{c}_0 \in \ZZ^D$ satisfies the exact dual linear identity
+\begin{equation}
+\label{eq:dual_identity}
+\Delta \vect{c} = (\vect{e} - \vect{r}_0)\,\mat{R}^{-1}, \qquad \text{with } d^* \equiv d_0 + \sum_{j=0}^{D-1} \Delta c_j \delta_j \pmod{n}.
+\end{equation}
+
+\begin{proposition}[100\% Blind Dual-$\mat{R}^{-1}$ Coordinate Bounds]
+\label{prop:blind_dual_box}
+Model the unknown error coordinates $e_i$ as independent uniform random variables on $[-2^{255}, 2^{255}]$ (variance $2^{512}/12$) for continuous coordinates $i \in \{0,\dots,M\}$, and independent Rademacher $\pm 2^{255}$ variables (variance $2^{510}$) for binary bit-expanded coordinates $i \in \{M+1,\dots,D-1\}$ in Scenario B2. Using \emph{only} the public inverse matrix $\mat{R}^{-1}$:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+    \item The exact marginal standard deviation of $\Delta c_j$ is
+    \begin{equation}
+    \label{eq:dual_sigma}
+    \sigma_j = \sqrt{\frac{2^{512}}{12}\sum_{i=0}^{M} \bigl((\mat{R}^{-1})_{i,j}\bigr)^2 + 2^{510}\sum_{i=M+1}^{D-1}\bigl((\mat{R}^{-1})_{i,j}\bigr)^2}.
+    \end{equation}
+    \item For Scenario B1, every coordinate obeys the deterministic worst-case $\ell_1$ bound
+    \begin{equation}
+    \label{eq:dual_l1}
+    |\Delta c_j| \le B_j^{(\ell_1)} = \ceil{2^{255} \norm{(\mat{R}^{-1})_{:,j}}_1 + \tfrac{1}{2}}.
+    \end{equation}
+    \item Furthermore, by Hoeffding's inequality for bounded zero-mean summands $|e_i (\mat{R}^{-1})_{i,j}| \le 2^{255}|(\mat{R}^{-1})_{i,j}|$, each coordinate concentrates sub-Gaussianly around $0$ with tail bound
+    \begin{equation}
+    \label{eq:hoeffding_tail}
+    \Pr\bigl[|\Delta c_j| > \alpha \sigma_j + \tfrac{1}{2}\bigr] \le 2 \exp\!\left(-\frac{\alpha^2}{6}\right),
+    \end{equation}
+    justifying progressive $\alpha$-sigma box widening prior to the worst-case $\ell_1$ box.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+From~\eqref{eq:dual_identity}, $\Delta c_j = \sum_{i=0}^{D-1} e_i (\mat{R}^{-1})_{i,j} - (\vect{r}_0 \mat{R}^{-1})_j$. Because $\vect{r}_0 \mat{R}^{-1} = \vect{c}_0 - \vect{c}_{\mathrm{float}} \in [-\tfrac{1}{2}, \tfrac{1}{2}]^D$, the triangle inequality with $|e_i| \le 2^{255}$ proves~\eqref{eq:dual_l1}. Under zero-mean independence, $\mathrm{Var}(\sum_i e_i (\mat{R}^{-1})_{i,j}) = \sum_i \mathrm{Var}(e_i)((\mat{R}^{-1})_{i,j})^2$, proving~\eqref{eq:dual_sigma}. For~\eqref{eq:hoeffding_tail}, Hoeffding's inequality on $X_i = e_i (\mat{R}^{-1})_{i,j} \in [-a_i, a_i]$ with $a_i = 2^{255}|(\mat{R}^{-1})_{i,j}|$ gives $\Pr[|\sum_i X_i| > t] \le 2\exp\bigl(-t^2 / (2\sum_i a_i^2)\bigr)$; substituting $t = \alpha \sigma_j$ and $\sum_i a_i^2 \le 3\sigma_j^2$ (since $2^{510} = 3 \cdot (2^{512}/12)$) yields $2\exp(-\alpha^2/6)$.
+\end{proof}
+
+\paragraph{Blind Progressive-Radius Schedules.}
+Because $\sigma_j$ is typically $2\times$--$4\times$ smaller than $B_j^{(\ell_1)}$, searching the deterministic $\ell_1$ box directly wastes a factor of $2^D$--$4^D$ in box volume. Instead, Engine~2 runs a fixed, completely blind sequence of widening boxes:
+\[
+\texttt{pm1\_tight}\;(\pm 1) \;\longrightarrow\; \texttt{1.4sigma} \;\longrightarrow\; \texttt{1.7sigma} \;\longrightarrow\; \texttt{2.2sigma} \;\longrightarrow\; \texttt{2.8sigma} \;\longrightarrow\; \texttt{L1\_exact},
+\]
+where stage $(\alpha, \beta, \tau)$ assigns $B_j = 0$ if $\sigma_j < \tau$ and $B_j = \min\bigl(B_j^{(\ell_1)},\, \ceil{\alpha \sigma_j + \beta}\bigr)$ otherwise, skipping boxes exceeding a configurable volume cap ($2^{44.5}$). Any coordinate with $\delta_j \equiv 0 \pmod{n}$ is pruned before entering the curve solver because $[0]G = \mathcal{O}$ has zero effect on $\PK$.
+
+\subsection{8-Core Batch-Montgomery Symmetric-Box Affine Curve MITM}
+Mapping~\eqref{eq:dual_identity} onto \secp{} via the public key $\PK = [d^*]G$ transforms sub-threshold HNP key recovery into a bounded multi-scalar elliptic-curve Meet-in-the-Middle problem:
+\begin{equation}
+\label{eq:curve_box_mitm}
+\sum_{j=0}^{D_{\mathrm{act}}-1} [\Delta c_j]\, P_j = T_{\mathrm{EC}}, \qquad P_j = [\delta_j]G, \quad T_{\mathrm{EC}} = \PK - [d_0]G, \quad |\Delta c_j| \le B_j.
+\end{equation}
+Engine~2 (\texttt{ecdsa\_unified\_curve\_box\_mitm}) solves~\eqref{eq:curve_box_mitm} in milliseconds through four tightly integrated mechanisms:
+
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+    \item \textbf{Automatic Symmetric Radix-2 Coordinate Splitting:} In low dimensions ($M=4, D=5$), individual bounds $B_j$ can reach $20\text{--}500$, preventing a balanced Left/Right partition if kept indivisible. For every coordinate with $B_j > 10$, Engine~2 splits $\Delta c_j = c_{\mathrm{lo}} + (2h+1) c_{\mathrm{hi}}$ with $h = \max(2, \lfloor \frac{1}{2}\sqrt{2B_j+1} \rfloor)$, $\mathrm{step} = 2h+1$, and $H_{\mathrm{hi}} = \lfloor(B_j + h)/\mathrm{step}\rfloor$, replacing $(P_j, B_j)$ with two virtual dimensions $(P_j, h)$ and $([\mathrm{step}]P_j, H_{\mathrm{hi}})$. Sorting virtual dimensions descending by bound and greedily assigning them balances $\log_2 |L| - 1 \approx \log_2 |R|$ tightly across all $D \in [5, 21]$.
+    \item \textbf{$2\times$ Elliptic-Curve $\pm P$ $x$-Coordinate Symmetry:} Because every virtual interval $[-B_j, +B_j]$ is symmetric about $0$ and $-Q = (x_Q, -y_Q)$ shares the same $x$-coordinate as $Q$, storing only the first $L_{\mathrm{half}} = \lceil |L|/2 \rceil$ Left points covers the entire Left set up to negation. When a Right probe matches $x(T_{\mathrm{EC}} - P_R)$ in the Left table, Engine~2 tests both $+P_L + P_R = T_{\mathrm{EC}}$ and $-P_L + P_R = T_{\mathrm{EC}}$, cutting Left-table RAM and build work strictly in half.
+    \item \textbf{Inner/Outer Batching with Montgomery's Simultaneous Inversion Trick:} Naive affine point addition incurs one $\FF_p$ inversion per point ($\sim 256$ squarings $+ \sim 128$ multiplications via Fermat's Little Theorem). Engine~2 decomposes each half into a precomputed inner table $\mathcal{I}$ of size $K = |\mathcal{I}| \le 2{,}048$ and an outer loop $\mathcal{O}$. For each outer point $Q_{\mathrm{out}}$, adding $Q_{\mathrm{out}} + \mathcal{I}[0..K-1]$ accumulates prefix products $\prod_{t=0}^{k}(x_{\mathcal{I}[t]} - x_{Q_{\mathrm{out}}})$, executes a \emph{single} \texttt{fe\_inv}~\cite{montgomery1987speeding}, and recovers all $K$ affine $x$-coordinates via $x_3 = \lambda^2 - x_1 - x_2$ (omitting $y_3$ entirely!) over branchless 256-bit Solinas $\FF_p$ arithmetic. Amortized over $K = 2{,}048$ additions, the per-point field cost drops from $1I + 2M + 1S$ ($\approx 130M + 257S$) to just
+    \[
+    \frac{1}{2048}I + 4M + 1S \approx 4.06M + 1.12S,
+    \]
+    yielding an $\sim 80\times$ arithmetic speedup per affine curve addition.
+    \item \textbf{Lock-Free 64-Bit Atomic Hash Table:} Eight worker threads populate the Left hash table concurrently using \texttt{atomic\_compare\_exchange\_weak\_explicit}, packing each slot into 64 bits: a $1$-bit occupancy flag, a $39$-bit SplitMix64 tag, and a $24$-bit Left index (supporting up to $L_{\mathrm{half}} \le 2^{24}$, i.e., boxes up to $\approx 2^{48}$).
+\end{enumerate}
+
+\begin{algorithm}[t]
+\caption{Hybrid HNP-BKZ + Blind Dual-$\mat{R}^{-1}$ Batch-Montgomery Curve-MITM}
+\label{alg:hybrid_mitm}
+\begin{algorithmic}[1]
+\Require $M$ ECDSA signatures with leaked MSB prefixes (and optional scattered holes $\mathcal{W}$); public key $\PK$.
+\State Form HNP lattice $\mat{B}$ (\eqref{eq:hnp_basis} or bit-expanded dim $M+1+W_{\text{sc}}$); reduce to $\mat{R}$ via 400-bit MPFR BKZ-20.
+\State Compute $\mat{R}^{-1}$, Babai rounding $\vect{c}_0 = \round{\vect{y}\mat{R}^{-1}}$, base key $d_0 = \sum_j c_{0,j}\delta_j \bmod n$, and blind $(\sigma_j, B_j^{(\ell_1)})$ via \Cref{prop:blind_dual_box}.
+\State \textbf{if} $[d_0]G = \PK$ \textbf{then return} $d_0$ \Comment{\texttt{babai\_direct}}
+\State Prune coordinates with $\delta_j \equiv 0 \pmod{n}$; precompute $P_j = [\delta_j]G$ and $T_{\mathrm{EC}} = \PK - [d_0]G$.
+\For{stage $\in \{\texttt{pm1\_tight}, \texttt{1.4sigma}, \texttt{1.7sigma}, \texttt{2.2sigma}, \texttt{2.8sigma}, \texttt{L1\_exact}\}$}
+    \State Derive blind bounds $\vect{B}$ from $(\sigma_j, B_j^{(\ell_1)})$; skip if $\sum_j \log_2(2B_j+1) > 44.5$.
+    \State Split every $B_j > 10$ into symmetric radix-2 virtual dims $(P_j, h)$ and $([(2h+1)]P_j, H_{\mathrm{hi}})$.
+    \State Partition virtual dims into Left $L$ ($\log_2|L|-1 \approx \log_2|R|$) and Right $R$; build inner tables $\mathcal{I}_L, \mathcal{I}_R$ ($|\mathcal{I}| \le 2048$).
+    \State \textbf{Phase 1 (8-Core Build):} For each outer $Q_{\mathrm{out}} \in \mathcal{O}_L$ covering $[0, \lceil |L|/2 \rceil)$, batch-compute $x(Q_{\mathrm{out}} + \mathcal{I}_L[i])$ via 1 \texttt{fe\_inv} and insert \texttt{(1 | tag39 | idx24)} atomically into \texttt{ht}.
+    \State \textbf{Phase 2 (8-Core Probe):} For each outer $R_{\mathrm{out}} \in \mathcal{O}_R$, set $B_{\mathrm{pt}} = T_{\mathrm{EC}} - R_{\mathrm{out}}$, batch-compute $x(B_{\mathrm{pt}} - \mathcal{I}_R[i])$, and probe \texttt{ht}.
+    \If{tag hit $(i_L, i_R)$ passes full affine check $\pm P_L(i_L) + P_R(i_R) = T_{\mathrm{EC}}$}
+        \State Reconstruct $\Delta \vect{c}$ from $(i_L, i_R, \mathrm{sign}_L)$;\; $d_{\mathrm{rec}} \gets (d_0 + \sum_j \Delta c_j \delta_j) \bmod n$
+        \State \textbf{assert} $[d_{\mathrm{rec}}]G = \PK$ (Python \& C11);\; \Return $d_{\mathrm{rec}}$
+    \EndIf
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+% ==============================================================================
+\section{Experimental Evaluation on Real 256-Bit \texttt{secp256k1} ECDSA}
+\label{sec:experiments}
+% ==============================================================================
+
+\subsection{Experimental Platform and Compilation}
+All experiments ran live on a single Apple M1 Pro laptop (8 performance cores, arm64) without GPUs, server clusters, or precomputed databases. Our unified C11 library (\texttt{ecdsa\_unified\_solver.c}, 2,031 lines) compiles with zero warnings under Apple Clang 17.0.0:
+\begin{center}
+\texttt{clang -std=c11 -O3 -mcpu=apple-m1 -pthread -Wall -Wextra -Werror -shared -fPIC}
+\end{center}
+Lattice baselines and HNP reductions run in SageMath 10.9 backed by \texttt{fpylll 0.6.4}~\cite{fplll2023} at 400-bit MPFR precision (\texttt{FPLLL.set\_precision(400)}). The complete benchmark suite across all four scenarios (A1, A2, B1, B2) finished in \textbf{105.65\,s} wall-clock time (including \textbf{24.99\,s} for all SageMath lattice reductions). Every single recovered secret key passed dual independent $[d_{\mathrm{rec}}]G = \PK$ verification in both Python and C11/arm64.
+
+\subsection{Scenario A1: 2-Signature Zero-\texorpdfstring{$d$}{d}-Leakage Scattered Binary Phase Transition (\texorpdfstring{$U = 40..72$}{U = 40..72})}
+\Cref{tab:scenario_a1} presents the complete phase-transition map across $U \in \{40, 48, 56, 60, 64, 66, 68, 72\}$ uniformly scattered unknown nonce bits across two real 256-bit \secp{} signatures with zero $d^*$-leakage.
+
+\begin{table*}[t]
+\centering
+\caption{Scenario A1: 2-Signature Zero-$d$-Leakage Scattered Binary Nonce Phase Transition on Real 256-Bit \secp{} ECDSA (8-Core Apple M1 Pro). Every lattice baseline (3B HNP-LLL, Ising LLL($0.75$), Ising LLL($0.99$), and Ising BKZ-20) scores $0\%$ across the entire range due to \Cref{thm:envelope_wall,thm:spurious_trap}, whereas C11/NEON SS4 achieves $100\%$ $[d_{\mathrm{rec}}]G = \PK$ recovery up to $U=68$ in $<27$\,MB RAM.}
+\label{tab:scenario_a1}
+\setlength{\tabcolsep}{3.4pt}
+\footnotesize
+\begin{tabular}{@{}c r c c c c r r r r r c@{}}
+\toprule
+$U$ & Search Space & 3B & Ising LLL & Ising LLL & Ising & SS4 Live & Est.\ Full & SS4 Peak & Naive 2-List & RAM & $[d_{\mathrm{rec}}]G$ \\
+(bits) & ($2^U$) & LLL & ($\delta=0.75$) & ($\delta=0.99$) & BKZ-20 & Time (s) & Sweep (s) & RAM (MB) & MITM (GB) & Savings & $= \PK$ \\
+\midrule
+40 & $1.10\times 10^{12}$ & \FAIL & \FAIL\,(0.17s) & \FAIL\,(0.24s) & \FAIL\,(0.29s) & \textbf{0.0020} & 0.004 & \textbf{4.07} & 0.031 & $7.8\times$ & \OK \\
+48 & $2.81\times 10^{14}$ & \FAIL & \FAIL\,(0.38s) & \FAIL\,(0.69s) & \FAIL\,(0.78s) & \textbf{0.0284} & 0.05 & \textbf{16.26} & 0.500 & $31.5\times$ & \OK \\
+56 & $7.21\times 10^{16}$ & \FAIL & \FAIL\,(0.44s) & \FAIL\,(0.81s) & \FAIL\,(1.32s) & \textbf{0.1477} & 0.80 & \textbf{17.04} & 8.000 & $480.7\times$ & \OK \\
+60 & $1.15\times 10^{18}$ & \FAIL & \FAIL\,(0.56s) & \FAIL\,(1.17s) & --- & \textbf{1.6270} & 3.39 & \textbf{18.16} & 32.00 & $1{,}804\times$ & \OK \\
+64 & $1.84\times 10^{19}$ & \FAIL & \FAIL\,(0.59s) & \FAIL\,(1.05s) & \FAIL\,(2.61s) & \textbf{1.5379}\textsuperscript{$\dagger$} & \textbf{18.65} & \textbf{20.62} & 128.0 & \textbf{6,357$\times$} & \OK \\
+66 & $7.38\times 10^{19}$ & \FAIL & \FAIL\,(0.62s) & \FAIL\,(1.14s) & --- & \textbf{28.077}\textsuperscript{$\ddagger$} & \textbf{45.99} & \textbf{23.25} & 256.0 & \textbf{11,276$\times$} & \OK \\
+\textbf{68} & $\mathbf{2.95\times 10^{20}}$ & \FAIL & \FAIL\,(0.62s) & \FAIL\,(1.41s) & \FAIL\,(2.43s) & \textbf{41.592}\textsuperscript{$\S$} & \textbf{125.94} & \textbf{26.33} & \textbf{512.0} & \textbf{19,914$\times$} & \OK \\
+\midrule
+72 & $4.72\times 10^{21}$ & \FAIL & \FAIL\,(0.91s) & \FAIL\,(1.89s) & --- & \multicolumn{2}{c}{\textit{(Hermite wall check)}} & --- & 2048.0 & --- & --- \\
+\bottomrule
+\multicolumn{12}{@{}l@{}}{\scriptsize Slices scanned before hit: $\dagger\,1{,}351/16{,}384$; $\ddagger\,20{,}006/32{,}768$; $\S\,21{,}643/65{,}536$. Full-sweep column scales live time linearly by $\mathrm{total}/\mathrm{scanned}$.}
+\end{tabular}
+\end{table*}
+
+Three key findings emerge from \Cref{tab:scenario_a1} and \Cref{fig:ss4_scaling}:
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \textbf{Complete Lattice Failure:} Every lattice baseline fails on every tested $U \in \{40,\dots,72\}$, spending up to $2.61\text{ s}$ in BKZ-20 only to drown in $(-2,+1)$ kernel combinations.
+    \item \textbf{Sub-27\,MB Flat Memory Scaling:} While naive 2-list MITM balloons from $31\text{ MB}$ at $U=40$ to $512\text{ GB}$ at $U=68$, Engine~1's RAM stays nearly constant between $16.26\text{ MB}$ ($U=48$) and $26.33\text{ MB}$ ($U=68$) across a $1{,}048{,}576\times$ increase in search space, yielding \textbf{19,914$\times$} memory savings at $U=68$.
+    \item \textbf{Sustained 460M Modular Pairs/s Throughput:} At $U=64$, Engine~1 evaluates all $2^{33} \approx 8.59 \times 10^9$ LHS+RHS modular pairs in \textbf{18.65\,s} full sweep (expected mean time to hit: \textbf{9.3\,s}; unseeded live hit at slice $1{,}351/16{,}384$ in \textbf{1.5379\,s}), achieving $460.6\text{M}$ pairs/s. At $U=68$ ($2^{68} \approx 2.95 \times 10^{20}$), live key recovery completes in \textbf{41.59\,s} ($21{,}643/65{,}536$ slices; \textbf{125.94\,s} full sweep, $272.8\text{M}$ pairs/s).
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}[t]{0.48\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=\linewidth,
+    height=6.0cm,
+    ymode=log,
+    xlabel={Scattered Unknown Nonce Bits $U$ (2 Signatures)},
+    ylabel={Runtime (seconds, log scale)},
+    xmin=38, xmax=70,
+    ymin=0.001, ymax=400,
+    xtick={40,48,56,60,64,66,68},
+    grid=both,
+    grid style={line width=.2pt, draw=gray!25},
+    legend pos=north west,
+    legend style={font=\scriptsize, fill=white, fill opacity=0.9},
+    label style={font=\small},
+    tick label style={font=\scriptsize}
+]
+\addplot[cRed, dashed, thick, mark=x, mark size=2.5pt] coordinates {
+    (40, 0.2897) (48, 0.7809) (56, 1.3202) (64, 2.6108) (68, 2.4325)
+};
+\addlegendentry{Ising BKZ-20 (\textbf{0\% hit})}
+
+\addplot[cBlue, thick, mark=square*, mark size=2pt] coordinates {
+    (40, 0.004) (48, 0.05) (56, 0.80) (60, 3.39) (64, 18.65) (66, 45.99) (68, 125.94)
+};
+\addlegendentry{C11/NEON SS4 (Est.\ Full Sweep)}
+
+\addplot[cTeal, thick, mark=*, mark size=2pt] coordinates {
+    (40, 0.0020) (48, 0.0284) (56, 0.1477) (60, 1.6270) (64, 1.5379) (66, 28.077) (68, 41.5917)
+};
+\addlegendentry{C11/NEON SS4 (Live Hit, \textbf{100\%})}
+
+\node[font=\scriptsize, cTeal!80!black, anchor=east] at (axis cs:67.5, 42) {41.59\,s};
+\node[font=\scriptsize, cBlue!85!black, anchor=east] at (axis cs:67.5, 165) {125.94\,s};
+\node[font=\scriptsize, cBlue!85!black, anchor=south east] at (axis cs:64, 22) {18.65\,s};
+\end{axis}
+\end{tikzpicture}
+\caption{Runtime scaling vs.\ Ising BKZ-20 (0\% recovery).}
+\label{fig:ss4_time}
+\end{subfigure}
+\hfill
+\begin{subfigure}[t]{0.48\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=\linewidth,
+    height=6.0cm,
+    ymode=log,
+    xlabel={Scattered Unknown Nonce Bits $U$ (2 Signatures)},
+    ylabel={Peak RAM (MB, log scale)},
+    xmin=38, xmax=70,
+    ymin=2, ymax=2000000,
+    xtick={40,48,56,60,64,66,68},
+    grid=both,
+    grid style={line width=.2pt, draw=gray!25},
+    legend pos=north west,
+    legend style={font=\scriptsize, fill=white, fill opacity=0.9},
+    label style={font=\small},
+    tick label style={font=\scriptsize}
+]
+\addplot[cOrange, thick, dashed, mark=triangle*, mark size=2.3pt] coordinates {
+    (40, 31.74) (48, 512.0) (56, 8192.0) (60, 32768.0) (64, 131072.0) (66, 262144.0) (68, 524288.0)
+};
+\addlegendentry{Naive 2-List MITM RAM}
+
+\addplot[cPurple, thick, mark=*, mark size=2.2pt] coordinates {
+    (40, 4.066) (48, 16.255) (56, 17.042) (60, 18.160) (64, 20.618) (66, 23.248) (68, 26.328)
+};
+\addlegendentry{C11/NEON SS4 Peak RAM}
+
+\draw[<->, thick, cRed] (axis cs:64, 28) -- (axis cs:64, 100000)
+    node[midway, left, font=\scriptsize, fill=white, inner sep=1pt] {\textbf{6,357$\times$}};
+\draw[<->, thick, cRed] (axis cs:68, 36) -- (axis cs:68, 400000)
+    node[midway, left, font=\scriptsize, fill=white, inner sep=1pt] {\textbf{19,914$\times$}};
+
+\node[font=\scriptsize, cPurple, anchor=north] at (axis cs:64, 16) {20.62\,MB};
+\node[font=\scriptsize, cPurple, anchor=north east] at (axis cs:68.8, 18) {26.33\,MB};
+\end{axis}
+\end{tikzpicture}
+\caption{Peak RAM vs.\ naive 2-list MITM ($19{,}914\times$ savings at $U=68$).}
+\label{fig:ss4_ram}
+\end{subfigure}
+\caption{Scenario A1 empirical scaling of Engine~1 (8-core C11/arm64 NEON SS4) across $U=40..68$ scattered binary nonce bits on real 256-bit \secp{} signatures.}
+\label{fig:ss4_scaling}
+\end{figure}
+
+\subsection{Scenario A2: 2-Signature Eisenstein \texorpdfstring{$\musix$}{mu6}-Spin Nonce Blocks (\texorpdfstring{$6^{16}, 6^{20}, 6^{24}$}{6\textasciicircum 16, 6\textasciicircum 20, 6\textasciicircum 24})}
+\Cref{tab:scenario_a2} summarizes live recovery when $u \in \{16, 20, 24\}$ scattered Eisenstein $\musix$-spin layers (\Cref{prop:mu6_129}) are unknown across two signatures with zero $d^*$-leakage. Powered by 4-limb CIOS Montgomery $\bmod\,n$ multiplication, Engine~1 cracks $6^{24} = 4.74 \times 10^{18}$ ($62.04$ equivalent bits) in \textbf{2.8786\,s} live (\textbf{7.66\,s} estimated full sweep) and \textbf{19.45\,MB} peak RAM---a \textbf{3,416$\times$} RAM reduction over naive 2-list MITM ($64.873\text{ GB}$).
+
+\begin{table*}[t]
+\centering
+\caption{Scenario A2: 2-Signature Zero-$d$-Leakage Scattered Eisenstein $\musix$-Spin Nonce Recovery via Engine~1 (\texttt{ecdsa\_unified\_ss4\_solve\_mu6}) on Real 256-Bit \secp{} Signatures.}
+\label{tab:scenario_a2}
+\setlength{\tabcolsep}{4.5pt}
+\footnotesize
+\begin{tabular}{@{}c r c r r r r r r c@{}}
+\toprule
+Unknown & Search Space & Equiv. & Live & Slices & Est.\ Full & Peak RAM & Naive MITM & RAM & $[d_{\mathrm{rec}}]G$ \\
+$\musix$-Spins ($u$) & ($6^u$) & Bits & Time (s) & Scanned & Sweep (s) & (MB) & RAM (GB) & Savings & $= \PK$ \\
+\midrule
+16 & $2.82 \times 10^{12}$ & 41.36 & \textbf{0.0028} & 8 / 16 & 0.01 & \textbf{8.08} & 0.050 & $6.3\times$ & \OK \\
+20 & $3.66 \times 10^{15}$ & 51.70 & \textbf{0.0164} & 17 / 256 & 0.25 & \textbf{16.49} & 1.802 & $112\times$ & \OK \\
+\textbf{24} & $\mathbf{4.74 \times 10^{18}}$ & \textbf{62.04} & \textbf{2.8786} & 6,156 / 16,384 & \textbf{7.66} & \textbf{19.45} & \textbf{64.873} & \textbf{3,416$\times$} & \OK \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Scenario B1: Multi-Signature Low-Bit HNP Beyond the 256-Bit Wall}
+\Cref{tab:scenario_b1} details all 17 real-signature multi-signature HNP benchmarks across $M \in \{4, 8, 16\}$. Strictly below the 256-bit information-theoretic wall ($\Delta = 256 - ML > 0$)---and already on the exact $M=8, L=32$ boundary ($\Delta = 0$)---standalone LLL and BKZ-20 fail uniformly ($0\%$), whereas Engine~2 achieves $100\%$ key recovery across all $10$ below-wall cases in \textbf{0.034--0.761\,s}:
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \textbf{$M=4$ (+40 bits beyond wall):} Down to $L = 54$ ($ML = 216$), blind stage \texttt{2.8sigma} solves a $2^{44.18}$ box in \textbf{0.7606\,s} MITM time (\textbf{0.7638\,s} total including BKZ-20) using \textbf{64.08\,MB} RAM.
+    \item \textbf{$M=8$ (+32 bits beyond wall):} Down to $L = 28$ ($ML = 224$), blind stage \texttt{1.7sigma} cracks a $2^{36.71}$ box in \textbf{0.0703\,s} (\textbf{0.0909\,s} total) and \textbf{16.05\,MB} RAM.
+    \item \textbf{$M=16$ (+16 bits beyond wall):} At $L = 15$ ($ML = 240$), blind stage \texttt{1.7sigma} cracks a 17-dimensional $2^{40.93}$ box in \textbf{0.1657\,s} (\textbf{0.3459\,s} total) and \textbf{32.14\,MB} RAM.
+\end{itemize}
+\Cref{fig:hnp_boundary} plots the resulting $(M, L)$ phase diagram, visualizing the newly broken region strictly beneath the $L = 256/M$ wall.
+
+\begin{table*}[t]
+\centering
+\caption{Scenario B1: Multi-Signature Low-Bit HNP ($M \in \{4, 8, 16\}$) on Real 256-Bit \secp{} Signatures. Standalone LLL and BKZ-20 fail on every single sub-threshold instance ($\Delta = 256 - ML > 0$), while Hybrid BKZ + Blind Dual-$\mat{R}^{-1}$ Curve-MITM breaks up to $+40$ bits beyond the information-theoretic wall in $<0.8$\,s.}
+\label{tab:scenario_b1}
+\setlength{\tabcolsep}{3.7pt}
+\footnotesize
+\begin{tabular}{@{}c c c r c c c r r r l c@{}}
+\toprule
+$M$ & $L$ & Total & Beyond & Stand. & Stand. & Hybrid & MITM & Total & Peak & Blind Box & $[d_{\mathrm{rec}}]G$ \\
+Sigs & (bits) & $ML$ & 256 ($\Delta$) & LLL & BKZ-20 & MITM & Time (s) & Time (s) & RAM (MB) & ($\log_2$ / stage) & $= \PK$ \\
+\midrule
+4 & 66 & 264 & $-8$ & \PASS & \PASS & \PASS & 0.0000 & 0.0034 & 0.00 & Babai direct & \OK \\
+4 & 64 & 256 & $0$ & \PASS & \PASS & \PASS & 0.0004 & 0.0037 & 0.01 & $2^{7.08}$ (\texttt{1.7$\sigma$}) & \OK \\
+4 & \textbf{60} & \textbf{240} & \textbf{+16} & \FAIL & \FAIL & \PASS & \textbf{0.0787} & 0.0821 & 0.14 & $2^{17.88}$ (\texttt{1.7$\sigma$}) & \OK \\
+4 & \textbf{58} & \textbf{232} & \textbf{+24} & \FAIL & \FAIL & \PASS & \textbf{0.0480} & 0.0513 & 0.15 & $2^{24.88}$ (\texttt{1.7$\sigma$}) & \OK \\
+4 & \textbf{56} & \textbf{224} & \textbf{+32} & \FAIL & \FAIL & \PASS & \textbf{0.2573} & 0.2605 & 2.23 & $2^{34.29}$ (\texttt{2.2$\sigma$}) & \OK \\
+\textbf{4} & \textbf{54} & \textbf{216} & \textbf{+40} & \FAIL & \FAIL & \PASS & \textbf{0.7606} & \textbf{0.7638} & \textbf{64.08} & $2^{44.18}$ (\texttt{2.8$\sigma$}) & \OK \\
+\midrule
+8 & 34 & 272 & $-16$ & \PASS & \PASS & \PASS & 0.0000 & 0.0205 & 0.00 & Babai direct & \OK \\
+8 & \textbf{32} & \textbf{256} & \textbf{0} & \FAIL & \FAIL & \PASS & \textbf{0.0032} & 0.0242 & 0.02 & $2^{13.42}$ (\texttt{1.7$\sigma$}) & \OK \\
+8 & \textbf{31} & \textbf{248} & \textbf{+8} & \FAIL & \FAIL & \PASS & \textbf{0.0339} & 0.0542 & 0.12 & $2^{20.90}$ (\texttt{1.7$\sigma$}) & \OK \\
+8 & \textbf{30} & \textbf{240} & \textbf{+16} & \FAIL & \FAIL & \PASS & \textbf{0.1072} & 0.1279 & 0.33 & $2^{23.32}$ (\texttt{1.7$\sigma$}) & \OK \\
+8 & \textbf{29} & \textbf{232} & \textbf{+24} & \FAIL & \FAIL & \PASS & \textbf{0.1964} & 0.2167 & 2.14 & $2^{31.98}$ (\texttt{2.2$\sigma$}) & \OK \\
+\textbf{8} & \textbf{28} & \textbf{224} & \textbf{+32} & \FAIL & \FAIL & \PASS & \textbf{0.0703} & \textbf{0.0909} & \textbf{16.05} & $2^{36.71}$ (\texttt{1.7$\sigma$}) & \OK \\
+\midrule
+16 & 19 & 304 & $-48$ & \PASS & \PASS & \PASS & 0.0000 & 0.1880 & 0.00 & Babai direct & \OK \\
+16 & 18 & 288 & $-32$ & \PASS & \PASS & \PASS & 0.0000 & 0.1851 & 0.00 & Babai direct & \OK \\
+16 & 17 & 272 & $-16$ & \PASS & \PASS & \PASS & 0.0010 & 0.1925 & 0.01 & $2^{10.25}$ (\texttt{1.7$\sigma$}) & \OK \\
+16 & 16 & 256 & $0$ & \PASS & \PASS & \PASS & 0.1178 & 0.3038 & 0.76 & $2^{31.26}$ (\texttt{1.7$\sigma$}) & \OK \\
+\textbf{16} & \textbf{15} & \textbf{240} & \textbf{+16} & \FAIL & \FAIL & \PASS & \textbf{0.1657} & \textbf{0.3459} & \textbf{32.14} & $2^{40.93}$ (\texttt{1.7$\sigma$}) & \OK \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Scenario B2: Multi-Signature Scattered Corrupted-MSB Windows}
+When $W_{\text{sc}}$ bits inside the leaked $L$-bit MSB prefixes are dropped or corrupted by side-channel noise, both naive contiguous HNP-BKZ and bit-expanded $(M+1+W_{\text{sc}})$-dimensional BKZ-20 fail ($0\%$). As shown in \Cref{tab:scenario_b2}, coupling the reduced bit-expanded basis and extended variance formula~\eqref{eq:dual_sigma} to Engine~2 achieves $100\%$ key recovery in \textbf{0.0320\,s} (\textbf{2.10\,MB} RAM, \texttt{pm1\_tight}) for \texttt{M4\_L64\_Wsc16} (net $240$ known bits) and \textbf{0.1264\,s} (\textbf{4.22\,MB} RAM, \texttt{1.4sigma}) for \texttt{M8\_L32\_Wsc12} (net $244$ known bits).
+
+\begin{table*}[t]
+\centering
+\caption{Scenario B2: Multi-Signature Scattered Corrupted-MSB Windows HNP ($M \in \{4, 8\}$). Both naive contiguous HNP-BKZ and bit-expanded $(M+1+W_{\text{sc}})$-D BKZ-20 fail ($0\%$), while Engine~2 achieves $100\%$ key recovery in milliseconds.}
+\label{tab:scenario_b2}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{tabular}{@{}l c c c c c c r r r l c@{}}
+\toprule
+Case ID & $M$ & Base & Lost & Net & Contig. & Bit-Exp. & BKZ & MITM & Peak & Blind Box & $[d_{\mathrm{rec}}]G$ \\
+ & & $L$ & $W_{\text{sc}}$ & Bits & BKZ & BKZ-20 & (s) & (s) & RAM & ($\log_2$ / stage) & $= \PK$ \\
+\midrule
+\texttt{M4\_L64\_Wsc16} & 4 & 64 & 16 & 240 ($+16$) & \FAIL & \FAIL & 0.0135 & \textbf{0.0320} & \textbf{2.10\,MB} & $2^{33.28}$ (\texttt{pm1}) & \OK \\
+\texttt{M8\_L32\_Wsc12} & 8 & 32 & 12 & 244 ($+12$) & \FAIL & \FAIL & 0.0274 & \textbf{0.1264} & \textbf{4.22\,MB} & $2^{35.38}$ (\texttt{1.4$\sigma$}) & \OK \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.88\linewidth,
+    height=6.8cm,
+    xlabel={Number of ECDSA Signatures $M$},
+    ylabel={Leaked MSB Bits per Signature $L$},
+    xmin=3.2, xmax=17.2,
+    ymin=10, ymax=72,
+    xtick={4, 6, 8, 10, 12, 14, 16},
+    ytick={15, 20, 28, 32, 40, 50, 54, 64, 70},
+    grid=both,
+    grid style={line width=.25pt, draw=gray!25},
+    legend pos=north east,
+    legend style={font=\scriptsize, fill=white, fill opacity=0.92, cells={anchor=west}},
+    label style={font=\small},
+    tick label style={font=\scriptsize}
+]
+\addplot[name path=itwall, cRed, very thick, domain=3.7:16.5, samples=80] {256/x};
+\addlegendentry{256-Bit Info-Theoretic Wall ($ML = 256$)}
+
+\addplot[name path=hybridfloor, cTeal, thick, dashed] coordinates {
+    (4, 54) (8, 28) (16, 15)
+};
+\addlegendentry{Empirical Hybrid Breaking Frontier (Engine~2)}
+
+\addplot[cTeal!22, forget plot] fill between[of=itwall and hybridfloor, soft clip={domain=4:16}];
+
+\addplot[only marks, mark=square*, mark size=2.8pt, cBlue] coordinates {
+    (4, 66) (4, 64)
+    (8, 34)
+    (16, 19) (16, 18) (16, 17) (16, 16)
+};
+\addlegendentry{Standalone LLL/BKZ-20 Solvable (\textbf{True})}
+
+\addplot[only marks, mark=*, mark size=3.0pt, cTeal] coordinates {
+    (4, 60) (4, 58) (4, 56) (4, 54)
+    (8, 32) (8, 31) (8, 30) (8, 29) (8, 28)
+    (16, 15)
+};
+\addlegendentry{Hybrid-Only Broken (\textbf{LLL/BKZ 0\% $\to$ 100\%})}
+
+\addplot[only marks, mark=diamond*, mark size=3.6pt, cPurple] coordinates {
+    (4, 60) (8, 30.5)
+};
+\addlegendentry{Scenario B2 Corrupted-MSB (Effective $L_{\text{eff}}$)}
+
+\node[font=\scriptsize, cTeal!75!black, align=left, anchor=west] at (axis cs:4.3, 52.5)
+    {\textbf{+40 bits below wall}\\ $M{=}4, L{=}54$ (0.761\,s, 64\,MB)};
+\node[font=\scriptsize, cTeal!75!black, align=left, anchor=west] at (axis cs:8.3, 25.0)
+    {\textbf{+32 bits below wall}\\ $M{=}8, L{=}28$ (0.070\,s, 16\,MB)};
+\node[font=\scriptsize, cTeal!75!black, align=right, anchor=east] at (axis cs:15.7, 12.2)
+    {\textbf{+16 bits below wall:} $M{=}16, L{=}15$ (0.166\,s, 32\,MB)};
+
+\node[font=\footnotesize, cBlue!80!black, fill=white, fill opacity=0.85, inner sep=2pt] at (axis cs:10.5, 48)
+    {Standalone LLL / BKZ-20 Regime ($ML > 256$)};
+\node[font=\scriptsize, cRed!85!black, rotate=-30, anchor=south] at (axis cs:6.3, 42.5)
+    {LLL / BKZ-20 Wall};
+\end{axis}
+\end{tikzpicture}
+\caption{Multi-Signature HNP $(M, L)$ Breaking Boundary Map on real 256-bit \secp{} signatures. The shaded teal band highlights the sub-threshold regime strictly beneath $ML = 256$ where standalone LLL/BKZ-20 collapses to $0\%$ while Engine~2 recovers $100\%$ of secret keys in $<0.8$\,s.}
+\label{fig:hnp_boundary}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.45cm and 0.65cm,
+    box/.style={rectangle, rounded corners=3pt, draw=cBlue!80!black, fill=cBlue!6, thick, align=center, font=\footnotesize, minimum height=0.85cm, inner sep=5pt},
+    e1box/.style={rectangle, rounded corners=3pt, draw=cTeal!85!black, fill=cTeal!8, thick, align=center, font=\footnotesize, minimum height=0.85cm, inner sep=5pt},
+    e2box/.style={rectangle, rounded corners=3pt, draw=cPurple!85!black, fill=cPurple!8, thick, align=center, font=\footnotesize, minimum height=0.85cm, inner sep=5pt},
+    shared/.style={rectangle, rounded corners=3pt, draw=cOrange!85!black, fill=cOrange!10, thick, align=center, font=\footnotesize, minimum height=0.8cm, inner sep=5pt},
+    verif/.style={rectangle, rounded corners=4pt, draw=teal!80!black, fill=teal!12, very thick, align=center, font=\footnotesize\bfseries, minimum height=0.85cm, inner sep=6pt},
+    arr/.style={-{Stealth[length=2.4mm]}, thick, draw=cGray!90!black}
+]
+
+\node[box, minimum width=4.6cm] (in1) {\textbf{2-Sig Scattered Nonces} (A1 / A2)\\Zero-$d$ Elim.\ \eqref{eq:two_sig_elim}: $U \le 68$ bits or $u \le 24$ $\musix$-spins};
+\node[box, right=1.8cm of in1, minimum width=4.8cm] (in2) {\textbf{Multi-Sig Low-Bit / Corrupted HNP} (B1 / B2)\\ $M \in \{4,8,16\}$, $ML < 256$ (up to $+40$ bits below wall)};
+
+\node[e1box, below=0.55cm of in1, minimum width=4.6cm] (e1a) {\textbf{4-Way Balanced Quarters} $(A,B,C,D)$\\CIOS Mont.\ $\bmod\,n$ ($\musix$) $\to$ 16-B \texttt{lh128\_t} Buckets\\Sorted by \texttt{hi} + Non-Empty Index (\texttt{ne\_bucket\_t})};
+\node[e1box, below=0.45cm of e1a, minimum width=4.6cm] (e1b) {\textbf{8-Core Lock-Free Sliced SS4} ($M \le 65{,}536$)\\Carry-Complete $L_0/L_1$ \& $R_0/R_1$ Early Exit\\16-Deep Prefetch Ring + NEON Gen-Tagged L2 HT};
+\node[e1box, below=0.45cm of e1b, minimum width=4.6cm] (e1c) {\textbf{Exact 256-Bit Quad Check}\\$v_A + v_B \equiv v_C + v_D \pmod{n}$\\$2^{68}$ in 41.59\,s / \textbf{26.33\,MB}; $6^{24}$ in 2.88\,s / \textbf{19.45\,MB}};
+
+\node[e2box, below=0.55cm of in2, minimum width=4.8cm] (e2a) {\textbf{400-Bit MPFR HNP-BKZ-20}\\Reduced Basis $\mat{R}$, Babai $d_0$, Key Shifts $\delta_j$\\Blind Dual-$\mat{R}^{-1}$ $(\sigma_j, B_j^{(\ell_1)})$ Progressive Boxes};
+\node[e2box, below=0.45cm of e2a, minimum width=4.8cm] (e2b) {\textbf{Symmetric Radix-2 Split \& $\pm P$ Symmetry}\\Automatic Split ($B_j > 10$) + $2\times$ $x$-Symmetry ($L_{\mathrm{half}}$)\\Inner/Outer Tables ($|\mathcal{I}| \le 2{,}048$)};
+\node[e2box, below=0.45cm of e2b, minimum width=4.8cm] (e2c) {\textbf{8-Core Batch-Montgomery Curve-MITM}\\1 \texttt{fe\_inv} / 2048 Affine Adds (Branchless Solinas $\FF_p$)\\Lock-Free 64-Bit Atomic HT $\to$ \textbf{0.03--0.76\,s}};
+
+\node[shared, below=0.65cm of $(e1c.south)!0.5!(e2c.south)$, minimum width=10.8cm] (core) {\textbf{Unified C11/arm64 NEON Cryptographic Core} (\texttt{libecdsa\_unified.dylib}, \texttt{-Wall -Wextra -Werror})\\4-Limb CIOS Montgomery $\bmod\,n$ \quad $\bullet$ \quad Branchless 256-Bit Solinas $\FF_p$ \quad $\bullet$ \quad arm64 NEON \texttt{vst1q\_u64}/\texttt{veorq\_u64}};
+
+\node[verif, below=0.45cm of core, minimum width=10.8cm] (ver) {Dual Independent Key Verification: $[d_{\mathrm{rec}}]G = \PK$ in Python \& C11/arm64 (100\% Verified)};
+
+\begin{scope}[on background layer]
+    \node[draw=cTeal!60, dashed, rounded corners=5pt, fill=cTeal!3, fit=(e1a)(e1b)(e1c), inner sep=6pt, label={[font=\scriptsize\bfseries, text=cTeal!85!black]above left:Engine 1 (Modular SS4)}] {};
+    \node[draw=cPurple!60, dashed, rounded corners=5pt, fill=cPurple!3, fit=(e2a)(e2b)(e2c), inner sep=6pt, label={[font=\scriptsize\bfseries, text=cPurple!85!black]above right:Engine 2 (Hybrid Curve-MITM)}] {};
+\end{scope}
+
+\draw[arr] (in1) -- (e1a);
+\draw[arr] (e1a) -- (e1b);
+\draw[arr] (e1b) -- (e1c);
+\draw[arr] (in2) -- (e2a);
+\draw[arr] (e2a) -- (e2b);
+\draw[arr] (e2b) -- (e2c);
+\draw[arr] (e1c.south) -- (e1c.south |- core.north);
+\draw[arr] (e2c.south) -- (e2c.south |- core.north);
+\draw[arr] (core) -- (ver);
+\end{tikzpicture}%
+}
+\caption{Architecture of the unified 8-core C11/arm64 NEON \secp{} side-channel cryptanalysis engine, uniting Engine~1 (Sliced 4-List Schroeppel--Shamir + $\musix$-Spin) and Engine~2 (MPFR HNP-BKZ + Blind Dual-$\mat{R}^{-1}$ Batch-Montgomery Curve-MITM) over a shared arithmetic core.}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{Ablation and Architectural Progression Comparison}
+\Cref{tab:ablation} quantifies the engineering gains of our unified C11/arm64 NEON architecture against our earlier standalone prototypes---single-signature elliptic-curve $\musix$-spin MITM (Front~1 baseline) and unprefetched $<10$\,MB SS4 (Front~8 baseline)---as well as standalone SageMath/\texttt{fpylll} BKZ-20. Combining 4$\times$-denser slice bucketing, separate $L_0/L_1$ early-exit loops, non-empty bucket indexing, and the 16-deep software prefetch ring accelerates $U=64$ full-sweep throughput by $\sim 4.0\times$ ($\sim 75\text{ s} \to 18.65\text{ s}$), while unifying modular CIOS Montgomery arithmetic with SS4 expands the solvable Eisenstein $\musix$-spin space by $46{,}656\times$ ($6^{18} \to 6^{24}$) at $13.2\times$ lower RAM ($257\text{ MB} \to 19.45\text{ MB}$).
+
+\begin{table*}[t]
+\centering
+\caption{Architectural progression and ablation comparison across scattered binary, Eisenstein $\musix$-spin, and sub-threshold multi-signature HNP regimes on Apple M1 Pro (8 cores).}
+\label{tab:ablation}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}l l r r r l@{}}
+\toprule
+Target Regime & Solver Architecture & Max Space & Full / Live Time & Peak RAM & Key Improvement \\
+\midrule
+2-Sig Binary ($U=64$) & Prior SS4 (unprefetched) & $2^{64}$ & $\sim 75$\,s full & $<10$\,MB & Baseline \\
+2-Sig Binary ($U=64$) & \textbf{Unified Engine 1 (SS4)} & $2^{64}$ & \textbf{18.65\,s} full (1.54\,s live) & \textbf{20.62\,MB} & \textbf{$\sim 4.0\times$ faster} (460M/s) \\
+2-Sig Binary ($U=68$) & \textbf{Unified Engine 1 (SS4)} & $\mathbf{2^{68}}$ & \textbf{125.94\,s} full (\textbf{41.59\,s} live) & \textbf{26.33\,MB} & \textbf{19,914$\times$} RAM vs.\ MITM \\
+\midrule
+$\musix$-Spin Blocks & Prior 1-Sig Curve MITM & $6^{18}$ & $\sim 12$\,s & 257\,MB & Baseline \\
+$\musix$-Spin Blocks & \textbf{Unified Engine 1 ($\musix$-SS4)} & $\mathbf{6^{24}}$ & \textbf{7.66\,s} full (\textbf{2.88\,s} live) & \textbf{19.45\,MB} & \textbf{46,656$\times$ space}, \textbf{13.2$\times$ less RAM} \\
+\midrule
+Multi-Sig HNP ($M=4$) & Standalone BKZ-20 & $ML \ge 256$ & 0.003\,s ($0\%$ below 256) & $<1$\,MB & Hits 256-bit IT wall \\
+Multi-Sig HNP ($M=4$) & \textbf{Unified Engine 2 (Hybrid)} & $\mathbf{ML = 216}$ & \textbf{0.761\,s} (\textbf{100\%}) & \textbf{64.08\,MB} & \textbf{+40 bits beyond IT wall} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% ==============================================================================
+\section{Security Implications and Countermeasures}
+\label{sec:countermeasures}
+% ==============================================================================
+
+Our empirical results compel a quantitative tightening of ECDSA side-channel security margins on \secp{} (and directly on NIST P-256 and other 256-bit curves).
+
+\subsection{Why Hiding Only MSB Prefixes Is Fundamentally Insufficient}
+After high-profile disclosures such as Brumley--Tuveri~\cite{brumley2011remote}, Minerva~\cite{jancar2020minerva}, and TPM-Fail, numerous cryptographic libraries deployed targeted patches that eliminate variable-bit-length timing leaks in the nonce's leading-zero prefix (for example, by unconditionally adding $n$ or $2n$ to fix the MSB index). Both engines in this paper prove why \emph{MSB-only hardening fails to protect ECDSA}:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+    \item \textbf{Scattered Interior Leaks Are Immediately Fatal Without Any MSB Leakage:} Engine~1 proves that even if the MSB prefix is completely hidden and LLL/BKZ-20 fails with $0\%$ due to the $(-2,+1)$ bit-adjacency trap (\Cref{thm:spurious_trap}), leaking $\sim 222$ scattered interior bits per nonce across just two signatures (leaving $U=68$ unknown bits anywhere in $[0..255]$) extracts the 256-bit private key in $41.59\text{ s}$ and $26.33\text{ MB}$ RAM on a laptop. Likewise, in GLV/Eisenstein implementations, leaking $105$ of $129$ $\musix$-spin layers per signature across two signatures (leaving $u=24$ unknown spins) breaks the key in $2.88\text{ s}$ and $19.45\text{ MB}$.
+    \item \textbf{Sub-Threshold MSB Leakage Budgets Drop by 16--40 Bits:} Implementations assuming $ML < 256$ preserves an information-theoretic lattice barrier are broken by Engine~2: $4$ signatures leaking $54$ bits each ($ML=216$), $8$ signatures leaking $28$ bits each ($ML=224$), or $16$ signatures leaking $15$ bits each ($ML=240$) all break in $<0.8\text{ s}$ and $<65\text{ MB}$ RAM---even when up to $16$ bits inside those windows are corrupted by measurement noise.
+\end{enumerate}
+
+\subsection{Defense-in-Depth Countermeasures}
+Neutralizing both lattice and non-lattice/hybrid cryptanalytic engines simultaneously requires four layered protections:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+    \item \textbf{Constant-Time Deterministic / Hedged Nonces (RFC 6979 + Auxiliary Entropy):} Generate nonces deterministically via RFC 6979~\cite{rfc6979} hedged with fresh OS CSPRNG entropy (as in BIP-340), eliminating both biased RNG distributions and fault-induced nonce reuse. Both HMAC-DRBG and modular reduction into $[1, n-1]$ must execute in strict constant time without rejection-sampling branches that leak bit-length.
+    \item \textbf{High-Entropy Additive or Split Scalar Blinding ($k' = k + r\cdot n$):} Mask the ephemeral nonce before scalar multiplication by computing $[k + r n]G$ with a fresh secret mask $r \xleftarrow{\$} [1, 2^{64}-1]$ (or full 128-bit additive split $k = k_a + k_b \bmod n$, computing $[k_a]G + [k_b]G$ independently)~\cite{coron1999resistance}. Even if a side channel extracts bits of $k'$, those bits reflect $k + rn$ rather than $k$, invalidating both the 2-signature congruence~\eqref{eq:binary_subset_sum} and the HNP bound~\eqref{eq:hnp_congruence}.
+    \item \textbf{Full Constant-Time Windowed / GLV Table Reads and Randomized Projective Coordinates:} Eliminate every secret-dependent branch and cache-line access across the entire scalar multiplication loop---including wNAF/fixed-window table reads (via full-table constant-time conditional moves \texttt{cmov}) and GLV/Eisenstein $\musix$-spin recoding $\phi(P) = [\lambda]P$~\cite{gallant2001faster}. Pair scalar blinding with Coron's randomized projective coordinates $(X,Y,Z) \mapsto (\alpha^2 X, \alpha^3 Y, \alpha Z)$~\cite{coron1999resistance} to thwart template attacks on intermediate curve points.
+    \item \textbf{Leakage-Bounded Key Lifetimes and Protocol Evolution:} Embedded signers and HSMs exposed to physical probing should enforce tight signing quotas, hardware shielding/masking, or threshold/MPC signing, and migrate to constant-time masked EdDSA/Schnorr schemes where protocol compatibility allows.
+\end{enumerate}
+
+% ==============================================================================
+\section{Related Work and Discussion}
+\label{sec:related}
+% ==============================================================================
+
+\paragraph{Lattice Attacks on ECDSA and Breaking the Lattice Barrier.}
+Boneh and Venkatesan~\cite{boneh1996hardness} introduced HNP and established polynomial-time LLL~\cite{lll1982} key recovery for $O(\sqrt{\log n})$ leaked MSBs. Howgrave-Graham and Smart~\cite{howgrave2001lattice} and Nguyen and Shparlinski~\cite{nguyen2002insecurity,nguyen2003insecurity} brought HNP to DSA and ECDSA, followed by practical BKZ~\cite{schnorr1994lattice,chen2011bkz2} refinements in Breitner and Heninger~\cite{breitner2019biased}, Ryan~\cite{ryan2019return}, and Minerva~\cite{jancar2020minerva}. Most closely aligned with our Engine~2 is Albrecht and Heninger~\cite{albrecht2021bdd}, who formalized Bounded Distance Decoding with Predicate (BDD-with-predicate) and demonstrated breaking the ``lattice barrier'' by enumerating reduced-basis neighborhoods against the public-key check. Our Engine~2 advances this paradigm by deriving exact blind Dual-$\mat{R}^{-1}$ variance/$\ell_1$ boxes and replacing linear enumeration with a square-root-time 8-core Batch-Montgomery affine Curve-MITM engine (with automatic radix splitting and $\pm P$ $x$-symmetry), breaking $+40$ bits below the 256-bit wall in $0.76\text{ s}$ on a laptop.
+
+\paragraph{Bleichenbacher / FFT Attacks vs.\ Ultra-Few-Signature Regimes.}
+Fourier-based Bleichenbacher solvers~\cite{demulder2014using,takahashi2018new,aranha2020ladderleak} break ECDSA with sub-bit nonce bias (notably LadderLeak~\cite{aranha2020ladderleak}), but require thousands to millions of signatures and gigabytes of FFT memory. Our work addresses the complementary ultra-few-signature regime ($M=2$ for Engine~1; $M \in \{4,8,16\}$ for Engine~2) typical of hardware wallets, cold storage, and bounded physical capture sessions.
+
+\paragraph{Low-Memory Subset-Sum Solvers.}
+Schroeppel and Shamir~\cite{schroeppel1981algorithm} introduced the $O(2^{n/2})$ time, $O(2^{n/4})$ space 4-list algorithm; Howgrave-Graham and Joux~\cite{howgrave2010new} improved asymptotic time to $O(2^{0.337n})$ at steeper memory complexity ($O(2^{0.256n})$--$O(2^{0.311n})$) and higher concrete constant factors. At $U \le 68$, our carry-complete sliced SS4 design preserves strict $O(2^{U/4})$ space ($<27\text{ MB}$), stays L2-cache resident on ARM64 CPUs, and sustains $460\text{M}$ modular pairs/s without DRAM bandwidth stalls.
+
+\paragraph{Scaling Horizons.}
+Because Engine~1's slices $z_0 \in [0, M)$ are completely independent with zero inter-node synchronization, scaling from $U=68$ ($125.94\text{ s}$ full sweep on 8 cores) to $U=72$ ($16\times$ more pairs, quarter size $2^{18} = 262{,}144$, peak RAM $\approx 42\text{ MB}$) requires $\sim 35$ minutes on the same laptop or $<1$ minute across a 64-core workstation. Similarly, extending Engine~2's hash slot beyond its 24-bit Left index ($L_{\mathrm{half}} \le 2^{24}$) or offloading Batch-Montgomery probes to a consumer GPU would push the multi-signature HNP breaking frontier to $+48\text{--}52$ bits beneath the 256-bit wall.
+
+% ==============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+% ==============================================================================
+
+We have demonstrated both theoretically and empirically that standalone lattice reduction severely underestimates the side-channel vulnerability of 256-bit \secp{} ECDSA in scattered few-signature and sub-threshold multi-signature regimes. On two-signature scattered nonces, the Bit-Adjacency Spurious Short Vector Trap $(-2,+1)$ drives LLL and BKZ-20 to $0\%$ across $U=40..72$, yet our lock-free 8-core C11/arm64 NEON sliced 4-list Schroeppel--Shamir solver recovers full 256-bit keys up to $U=68$ ($2^{68} \approx 2.95 \times 10^{20}$) in $41.59\text{ s}$ and $26.33\text{ MB}$ RAM ($19{,}914\times$ memory savings), and cracks $6^{24} = 4.74 \times 10^{18}$ Eisenstein $\musix$-spin states in $2.88\text{ s}$ and $19.45\text{ MB}$ RAM ($3{,}416\times$ memory savings). On multi-signature HNP, our hybrid MPFR HNP-BKZ + Blind Dual-$\mat{R}^{-1}$ Batch-Montgomery Curve-MITM engine shatters the 256-bit information-theoretic wall by $+40$ bits ($M=4, L=54$, $0.761\text{ s}$), $+32$ bits ($M=8, L=28$, $0.070\text{ s}$), and $+16$ bits ($M=16, L=15$, $0.166\text{ s}$), alongside scattered corrupted-MSB windows in $0.032\text{--}0.126\text{ s}$. All code and verification scripts are released as a self-contained artifact to support reproducible cryptanalysis and reinforce constant-time scalar-blinded ECDSA engineering.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\appendix
+\section{Artifact Structure and Independent Reproducibility}
+\label{app:artifact}
+\noindent\textbf{Public Repository:} \url{https://github.com/enessubass/ecdsa-beyond-lll-sidechannel}.\medskip
+
+The accompanying standalone artifact in \texttt{artifact/} contains zero hard-coded absolute paths and builds cleanly on macOS arm64 (and portable C11 targets via an automatic scalar fallback when \texttt{\_\_ARM\_NEON} is absent):
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \texttt{artifact/ecdsa\_unified\_solver.c}: Complete C11/arm64 NEON library implementing 4-limb CIOS Montgomery $\bmod\,n$ arithmetic, branchless Solinas $\FF_p$ curve arithmetic, Engine~1 (SS4 binary \& $\musix$-spin), and Engine~2 (Batch-Montgomery Curve-Box MITM).
+    \item \texttt{artifact/Makefile}: Compiles \texttt{libecdsa\_unified.dylib} (macOS) or \texttt{libecdsa\_unified.so} (Linux) under \texttt{-std=c11 -O3 -pthread -Wall -Wextra -Werror} and exposes \texttt{make verify} and \texttt{make benchmark}.
+    \item \texttt{artifact/verify\_artifact.py}: Fast ($\sim 3\text{ s}$) standalone verification suite testing zero-warning compilation, $1{,}000\times$ CIOS Montgomery $\bmod\,n$ operations, $50\times$ $[d]G$ public-key checks, $200\times$ Theorem BB $\musix$-129 expansions, live unseeded SS4 binary ($U=48, 56$) and $\musix$-spin ($u=20$) key recovery, and live 5D/9D/17D Batch-Montgomery Curve-MITM recovery with dual $[d_{\mathrm{rec}}]G = \PK$ verification.
+    \item \texttt{artifact/hnp\_hybrid\_benchmark.py}: Full reproducible benchmark suite covering Scenarios A1, A2, B1, and B2 (locating \texttt{sage} automatically via \texttt{SAGE\_BIN} or \texttt{PATH}).
+\end{itemize}
+To build and run the standalone verification suite:
+\begin{verbatim}
+cd artifact && make verify
+\end{verbatim}
+
+\section{Exact \texttt{secp256k1}, CIOS Montgomery, and Eisenstein Constants}
+\label{app:constants}
+For independent verification of Engine~1 and Engine~2, \Cref{tab:constants} lists the exact 256-bit hexadecimal constants compiled into \texttt{ecdsa\_unified\_solver.c}.
+
+\begin{table}[h]
+\centering
+\caption{Exact \secp{} field, scalar, CIOS Montgomery, and Eisenstein $\Zomega$ constants used in our C11/arm64 NEON engine.}
+\label{tab:constants}
+\footnotesize
+\begin{tabular}{@{}l l@{}}
+\toprule
+Constant & Exact Value \\
+\midrule
+Field prime $p$ & \texttt{0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F} \\
+Solinas constant $c_p = 2^{256}-p$ & \texttt{0x00000000000000000000000000000000000000000000000000000001000003D1} \\
+Group order $n$ & \texttt{0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141} \\
+$2^{256} - n$ & \texttt{0x000000000000000000000000000000014551231950B75FC4402DA1732FC9BEBF} \\
+$-n^{-1} \bmod 2^{64}$ (CIOS) & \texttt{0x4B0DFF665588B13F} \\
+$R^2 \bmod n = 2^{512} \bmod n$ & \texttt{0x9D671CD581C69BC5E697F5E45BCD07C6741496C20E7CF878896CF21467D7D140} \\
+GLV $\lambda \bmod n$ & \texttt{0x5363AD4CC05C30E0A5261C028812645A122E22EA20816678DF02967C1B23BD72} \\
+GLV $\lambda^2 \bmod n$ & \texttt{0xAC9C52B33FA3CF1F5AD9E3FD77ED9BA4A880B9FC8EC739C2E0CFC810B51283CE} \\
+Kernel $\pi_{\ker} = A_n + B_n \omega$ & $A_n = -64502973549206556628585045361533709077$,\; $B_n = 303414439467246543595250775667605759171$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

@@ -1,0 +1,7 @@
+# Compiled shared libraries & caches
+libecdsa_unified.dylib
+libecdsa_unified.so
+*.o
+__pycache__/
+*.pyc
+.DS_Store
