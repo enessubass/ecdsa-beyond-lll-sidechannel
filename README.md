@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/enessubass/ecdsa-beyond-lll-sidechannel/actions/workflows/ci.yml/badge.svg)](https://github.com/enessubass/ecdsa-beyond-lll-sidechannel/actions/workflows/ci.yml) ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg) ![C11](https://img.shields.io/badge/C11-ARM64%20NEON%20%2B%20Portable-orange.svg) ![RAM Savings](https://img.shields.io/badge/2%5E68%20RAM-26.33%20MB%20(19%2C914x)-brightgreen.svg) ![HNP](https://img.shields.io/badge/HNP%20Beyond%20LLL-%2B40%20bits-red.svg)
 
-**Author:** [Enes Subas](https://github.com/enessubass) | **Repository:** `enessubass/ecdsa-beyond-lll-sidechannel` | **Paper:** [`paper/paper.tex`](paper/paper.tex)
+**Author:** [Enes Subas](https://github.com/enessubass) | **Repository:** `enessubass/ecdsa-beyond-lll-sidechannel` | **Paper:** [`paper.pdf`](paper/paper.pdf) / [`paper.tex`](paper/paper.tex)
 
 
 This standalone artifact accompanies the paper **"Beyond the Lattice Barrier: Sub-27 MB 4-List Schroeppel--Shamir and Hybrid HNP-BKZ Curve-MITM Key Recovery on `secp256k1` ECDSA"**.

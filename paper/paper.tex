@@ -68,6 +68,7 @@ and Hybrid HNP-BKZ Curve-MITM Key Recovery on \texttt{secp256k1} ECDSA}}
 \author{Enes Subas\\\small Independent Cryptography Researcher\\\small\url{https://github.com/enessubass/ecdsa-beyond-lll-sidechannel}}
 \date{}
 
+\usepackage{adjustbox}
 \begin{document}
 
 \maketitle
@@ -314,6 +315,7 @@ Since $\tilde{w}_{j+1} = 2^{-1} c_m 2^{p_j + g} \equiv 2^g \tilde{w}_j \pmod{n}$
 \label{tab:spurious_probs}
 \footnotesize
 \setlength{\tabcolsep}{5.5pt}
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}c c c c c c c@{}}
 \toprule
 $U$ & $u_1=u_2$ & Single-Nonce & 2-Sig Joint & 2-Sig Joint & Expected \# of & Target / Trap \\
@@ -329,6 +331,7 @@ $U$ & $u_1=u_2$ & Single-Nonce & 2-Sig Joint & 2-Sig Joint & Expected \# of & Ta
 72 & 36 & 99.67\% & \textbf{99.999\%} & $>99.9999\%$ & 9.84 & $3.82\times$ \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 \begin{corollary}[Coset Ambiguity and BKZ-20 Failure Mechanism]
@@ -580,6 +583,7 @@ Lattice baselines and HNP reductions run in SageMath 10.9 backed by \texttt{fpyl
 \label{tab:scenario_a1}
 \setlength{\tabcolsep}{3.4pt}
 \footnotesize
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}c r c c c c r r r r r c@{}}
 \toprule
 $U$ & Search Space & 3B & Ising LLL & Ising LLL & Ising & SS4 Live & Est.\ Full & SS4 Peak & Naive 2-List & RAM & $[d_{\mathrm{rec}}]G$ \\
@@ -597,6 +601,7 @@ $U$ & Search Space & 3B & Ising LLL & Ising LLL & Ising & SS4 Live & Est.\ Full 
 \bottomrule
 \multicolumn{12}{@{}l@{}}{\scriptsize Slices scanned before hit: $\dagger\,1{,}351/16{,}384$; $\ddagger\,20{,}006/32{,}768$; $\S\,21{,}643/65{,}536$. Full-sweep column scales live time linearly by $\mathrm{total}/\mathrm{scanned}$.}
 \end{tabular}
+\end{adjustbox}
 \end{table*}
 
 Three key findings emerge from \Cref{tab:scenario_a1} and \Cref{fig:ss4_scaling}:
@@ -705,6 +710,7 @@ Three key findings emerge from \Cref{tab:scenario_a1} and \Cref{fig:ss4_scaling}
 \label{tab:scenario_a2}
 \setlength{\tabcolsep}{4.5pt}
 \footnotesize
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}c r c r r r r r r c@{}}
 \toprule
 Unknown & Search Space & Equiv. & Live & Slices & Est.\ Full & Peak RAM & Naive MITM & RAM & $[d_{\mathrm{rec}}]G$ \\
@@ -715,6 +721,7 @@ $\musix$-Spins ($u$) & ($6^u$) & Bits & Time (s) & Scanned & Sweep (s) & (MB) & 
 \textbf{24} & $\mathbf{4.74 \times 10^{18}}$ & \textbf{62.04} & \textbf{2.8786} & 6,156 / 16,384 & \textbf{7.66} & \textbf{19.45} & \textbf{64.873} & \textbf{3,416$\times$} & \OK \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table*}
 
 \subsection{Scenario B1: Multi-Signature Low-Bit HNP Beyond the 256-Bit Wall}
@@ -732,6 +739,7 @@ $\musix$-Spins ($u$) & ($6^u$) & Bits & Time (s) & Scanned & Sweep (s) & (MB) & 
 \label{tab:scenario_b1}
 \setlength{\tabcolsep}{3.7pt}
 \footnotesize
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}c c c r c c c r r r l c@{}}
 \toprule
 $M$ & $L$ & Total & Beyond & Stand. & Stand. & Hybrid & MITM & Total & Peak & Blind Box & $[d_{\mathrm{rec}}]G$ \\
@@ -758,6 +766,7 @@ Sigs & (bits) & $ML$ & 256 ($\Delta$) & LLL & BKZ-20 & MITM & Time (s) & Time (s
 \textbf{16} & \textbf{15} & \textbf{240} & \textbf{+16} & \FAIL & \FAIL & \PASS & \textbf{0.1657} & \textbf{0.3459} & \textbf{32.14} & $2^{40.93}$ (\texttt{1.7$\sigma$}) & \OK \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table*}
 
 \subsection{Scenario B2: Multi-Signature Scattered Corrupted-MSB Windows}
@@ -769,6 +778,7 @@ When $W_{\text{sc}}$ bits inside the leaked $L$-bit MSB prefixes are dropped or 
 \label{tab:scenario_b2}
 \setlength{\tabcolsep}{4pt}
 \footnotesize
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}l c c c c c c r r r l c@{}}
 \toprule
 Case ID & $M$ & Base & Lost & Net & Contig. & Bit-Exp. & BKZ & MITM & Peak & Blind Box & $[d_{\mathrm{rec}}]G$ \\
@@ -778,6 +788,7 @@ Case ID & $M$ & Base & Lost & Net & Contig. & Bit-Exp. & BKZ & MITM & Peak & Bli
 \texttt{M8\_L32\_Wsc12} & 8 & 32 & 12 & 244 ($+12$) & \FAIL & \FAIL & 0.0274 & \textbf{0.1264} & \textbf{4.22\,MB} & $2^{35.38}$ (\texttt{1.4$\sigma$}) & \OK \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table*}
 
 \begin{figure}[t]
@@ -902,6 +913,7 @@ Case ID & $M$ & Base & Lost & Net & Contig. & Bit-Exp. & BKZ & MITM & Peak & Bli
 \label{tab:ablation}
 \footnotesize
 \setlength{\tabcolsep}{4.5pt}
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}l l r r r l@{}}
 \toprule
 Target Regime & Solver Architecture & Max Space & Full / Live Time & Peak RAM & Key Improvement \\
@@ -917,6 +929,7 @@ Multi-Sig HNP ($M=4$) & Standalone BKZ-20 & $ML \ge 256$ & 0.003\,s ($0\%$ below
 Multi-Sig HNP ($M=4$) & \textbf{Unified Engine 2 (Hybrid)} & $\mathbf{ML = 216}$ & \textbf{0.761\,s} (\textbf{100\%}) & \textbf{64.08\,MB} & \textbf{+40 bits beyond IT wall} \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table*}
 
 % ==============================================================================
@@ -995,6 +1008,7 @@ For independent verification of Engine~1 and Engine~2, \Cref{tab:constants} list
 \caption{Exact \secp{} field, scalar, CIOS Montgomery, and Eisenstein $\Zomega$ constants used in our C11/arm64 NEON engine.}
 \label{tab:constants}
 \footnotesize
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}l l@{}}
 \toprule
 Constant & Exact Value \\
@@ -1010,6 +1024,7 @@ GLV $\lambda^2 \bmod n$ & \texttt{0xAC9C52B33FA3CF1F5AD9E3FD77ED9BA4A880B9FC8EC7
 Kernel $\pi_{\ker} = A_n + B_n \omega$ & $A_n = -64502973549206556628585045361533709077$,\; $B_n = 303414439467246543595250775667605759171$ \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 \end{document}
