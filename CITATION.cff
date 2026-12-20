@@ -7,10 +7,11 @@ authors:
     given-names: "Enes"
     alias: "enessubass"
 repository-code: "https://github.com/enessubass/ecdsa-beyond-lll-sidechannel"
-url: "https://github.com/enessubass/ecdsa-beyond-lll-sidechannel"
+url: "https://doi.org/10.5281/zenodo.25450042"
+doi: "10.5281/zenodo.25450042"
 license: MIT
 version: "1.0.0"
-date-released: "2026-12-07"
+date-released: "2026-12-20"
 keywords:
   - "ecdsa"
   - "secp256k1"
