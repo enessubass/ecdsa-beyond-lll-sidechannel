@@ -57,7 +57,7 @@ SAGE_BIN=/path/to/sage make benchmark
 
 This regenerates `metrics.json` from fresh unseeded OS CSPRNG + SHA-256 256-bit `secp256k1` keys across all four scenarios (A1, A2, B1, B2) in ~2 minutes on an 8-core Apple Silicon machine.
 
-## Zero-Illusion Verification Guarantee
+## Blind Verification Guarantee
 
 Every recovered secret key $d_{\text{rec}}$ in both `verify_artifact.py` and `hnp_hybrid_benchmark.py` is verified independently via $[d_{\text{rec}}]G = \mathrm{PK}$ in **both** pure Python affine arithmetic and the C11 Solinas $\mathbb{F}_p$ implementation.
 

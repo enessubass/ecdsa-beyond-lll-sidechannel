@@ -123,7 +123,7 @@ We shatter both lattice barriers with a unified theoretical analysis and a singl
         \item \textbf{+16 bits beyond the wall} for $M=16, L=15$ ($ML=240$) in \textbf{0.166\,s} (32.14\,MB RAM);
         \item \textbf{Scattered corrupted-MSB windows} ($M=4, L=64, W_{\text{sc}}=16$ and $M=8, L=32, W_{\text{sc}}=12$, net $240$ and $244$ known bits) in \textbf{0.032\,s} (2.10\,MB) and \textbf{0.126\,s} (4.22\,MB), turning $0\%$ contiguous and bit-expanded BKZ-20 into $100\%$ key recovery.
     \end{itemize}
-    \item \textbf{Zero-Illusion Verification, Countermeasures, and Open Artifact (\Cref{sec:experiments,sec:countermeasures,app:artifact}):} Every key $d_{\text{rec}}$ is generated from unseeded OS CSPRNG + SHA-256 entropy and independently verified via $[d_{\text{rec}}]G = \PK$ in both Python and C11/arm64. We release a standalone, zero-hardcoded-path GitHub-ready artifact together with rigorous defense-in-depth recommendations explaining why MSB-only fixes fail.
+    \item \textbf{Blind Verification, Countermeasures, and Open Artifact (\Cref{sec:experiments,sec:countermeasures,app:artifact}):} Every key $d_{\text{rec}}$ is generated from unseeded OS CSPRNG + SHA-256 entropy and independently verified via $[d_{\text{rec}}]G = \PK$ in both Python and C11/arm64. We release a standalone, zero-hardcoded-path GitHub-ready artifact together with rigorous defense-in-depth recommendations explaining why MSB-only fixes fail.
 \end{enumerate}
 
 % ==============================================================================
@@ -219,7 +219,7 @@ Setting the centered target $\vect{y} = \bigl(-u_0 S + 2^{255}, \dots, -u_{M-1} 
 
 In \textbf{Scenario B2 (Scattered Corrupted-MSB Windows)}, $W_{\text{sc}}$ bits at scattered positions $(s_j, p_j)$ inside the $L$-bit MSB prefixes are dropped or corrupted by side-channel noise. Writing $k_i = k_i^{\text{known}} + k_i^{\text{low}} + \sum_{(i, p) \in \mathcal{W}} b_{i,p} 2^p$, we extend~\eqref{eq:hnp_basis} into a $(M+1+W_{\text{sc}})$-dimensional bit-expanded HNP lattice by appending $W_{\text{sc}}$ rows, where row $M+1+j$ places $-2^{p_j} S$ in column $s_j$ and $2^{256}$ on its diagonal $(M+1+j, M+1+j)$. Centering the extra target coordinates at $2^{255}$ maps each binary unknown $b_{i,p} \in \{0,1\}$ to a Rademacher error $\pm 2^{255}$.
 
-\subsection{Zero-Illusion Blind Verification Protocol}
+\subsection{Blind Verification Protocol}
 Every experiment in this paper enforces three strict cryptographic verification invariants:
 \begin{enumerate}[leftmargin=*,itemsep=1pt]
     \item \textbf{Unseeded Cryptographic Entropy:} All 256-bit keys $d^*$ and nonces $k_i$ are generated freshly via OS CSPRNG (\texttt{/dev/urandom} + \texttt{secrets.token\_bytes}) hashed through SHA-256 and reduced into $[1, n-1]$.

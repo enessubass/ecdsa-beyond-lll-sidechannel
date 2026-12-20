@@ -724,13 +724,13 @@ def run_full_benchmark(include_u68: bool = True, num_threads: int = 8) -> Dict[s
 
     rng_sys = secrets.SystemRandom()
     for U in a1_U_list + a1_lll_only_list:
-        d_sec = fresh_unseeded_scalar(f"Yol4-A1-d-U{U}".encode())
+        d_sec = fresh_unseeded_scalar(f"ECDSA-HNP-A1-d-U{U}".encode())
         pk = ec_mul(d_sec, SECP_G)
         assert pk is not None
-        k1 = fresh_unseeded_scalar(f"Yol4-A1-k1-U{U}".encode())
-        k2 = fresh_unseeded_scalar(f"Yol4-A1-k2-U{U}".encode())
-        r1, s1, z1 = ecdsa_sign(d_sec, f"Yol4-A1-Sig1-U{U}".encode(), k1)
-        r2, s2, z2 = ecdsa_sign(d_sec, f"Yol4-A1-Sig2-U{U}".encode(), k2)
+        k1 = fresh_unseeded_scalar(f"ECDSA-HNP-A1-k1-U{U}".encode())
+        k2 = fresh_unseeded_scalar(f"ECDSA-HNP-A1-k2-U{U}".encode())
+        r1, s1, z1 = ecdsa_sign(d_sec, f"ECDSA-HNP-A1-Sig1-U{U}".encode(), k1)
+        r2, s2, z2 = ecdsa_sign(d_sec, f"ECDSA-HNP-A1-Sig2-U{U}".encode(), k2)
 
         u1 = U // 2
         u2 = U - u1
@@ -790,14 +790,14 @@ def run_full_benchmark(include_u68: bool = True, num_threads: int = 8) -> Dict[s
         for L in L_list:
             cid = f"M{M}_L{L}"
             ell = 256 - L
-            d_sec = fresh_unseeded_scalar(f"Yol4-B1-{cid}".encode())
+            d_sec = fresh_unseeded_scalar(f"ECDSA-HNP-B1-{cid}".encode())
             pk = ec_mul(d_sec, SECP_G)
             assert pk is not None
             ts, us = [], []
             for i in range(M):
                 # Real ECDSA signature with random 256-bit nonce; side-channel leaks top L MSBs
-                k_full = fresh_unseeded_scalar(f"Yol4-B1-{cid}-k{i}".encode())
-                r_i, s_i, z_i = ecdsa_sign(d_sec, f"Yol4-B1-{cid}-msg{i}".encode(), k_full)
+                k_full = fresh_unseeded_scalar(f"ECDSA-HNP-B1-{cid}-k{i}".encode())
+                r_i, s_i, z_i = ecdsa_sign(d_sec, f"ECDSA-HNP-B1-{cid}-msg{i}".encode(), k_full)
                 k_high = k_full - (k_full & ((1 << ell) - 1))
                 # k_low = k_full - k_high = (s_i^-1 * r_i)*d + (s_i^-1 * z_i - k_high) mod n
                 inv_s = pow(s_i, -1, SECP_N)
@@ -823,14 +823,14 @@ def run_full_benchmark(include_u68: bool = True, num_threads: int = 8) -> Dict[s
 
     for cid, M, L, w_per in b2_specs:
         ell = 256 - L
-        d_sec = fresh_unseeded_scalar(f"Yol4-B2-{cid}".encode())
+        d_sec = fresh_unseeded_scalar(f"ECDSA-HNP-B2-{cid}".encode())
         pk = ec_mul(d_sec, SECP_G)
         assert pk is not None
         ts, us, k_known, sc_pos = [], [], [], []
         mask_low = (1 << ell) - 1
         for i in range(M):
-            k_full = fresh_unseeded_scalar(f"Yol4-B2-{cid}-k{i}".encode())
-            r_i, s_i, z_i = ecdsa_sign(d_sec, f"Yol4-B2-{cid}-msg{i}".encode(), k_full)
+            k_full = fresh_unseeded_scalar(f"ECDSA-HNP-B2-{cid}-k{i}".encode())
+            r_i, s_i, z_i = ecdsa_sign(d_sec, f"ECDSA-HNP-B2-{cid}-msg{i}".encode(), k_full)
             inv_s = pow(s_i, -1, SECP_N)
             t_i = (inv_s * r_i) % SECP_N
             u_i = (inv_s * z_i) % SECP_N
@@ -948,13 +948,13 @@ def run_full_benchmark(include_u68: bool = True, num_threads: int = 8) -> Dict[s
     print("[3/4] Senaryo A2: 2-İmza Sıfır-d Eisenstein mu6-Spin SS4 (6^16, 6^20, 6^24) çalıştırılıyor...", flush=True)
     scenario_a2_rows: List[Dict[str, object]] = []
     for u_spins in [16, 20, 24]:
-        d_sec = fresh_unseeded_scalar(f"Yol4-A2-mu6-d-u{u_spins}".encode())
+        d_sec = fresh_unseeded_scalar(f"ECDSA-HNP-A2-mu6-d-u{u_spins}".encode())
         pk = ec_mul(d_sec, SECP_G)
         assert pk is not None
-        k1 = fresh_unseeded_scalar(f"Yol4-A2-mu6-k1-u{u_spins}".encode())
-        k2 = fresh_unseeded_scalar(f"Yol4-A2-mu6-k2-u{u_spins}".encode())
-        r1, s1, z1 = ecdsa_sign(d_sec, f"Yol4-A2-mu6-Sig1-u{u_spins}".encode(), k1)
-        r2, s2, z2 = ecdsa_sign(d_sec, f"Yol4-A2-mu6-Sig2-u{u_spins}".encode(), k2)
+        k1 = fresh_unseeded_scalar(f"ECDSA-HNP-A2-mu6-k1-u{u_spins}".encode())
+        k2 = fresh_unseeded_scalar(f"ECDSA-HNP-A2-mu6-k2-u{u_spins}".encode())
+        r1, s1, z1 = ecdsa_sign(d_sec, f"ECDSA-HNP-A2-mu6-Sig1-u{u_spins}".encode(), k1)
+        r2, s2, z2 = ecdsa_sign(d_sec, f"ECDSA-HNP-A2-mu6-Sig2-u{u_spins}".encode(), k2)
 
         dig1 = encode_scalar_mu6_129(k1)
         dig2 = encode_scalar_mu6_129(k2)
@@ -1161,14 +1161,14 @@ def run_b2_refresh(num_threads: int = 8) -> None:
 
     for cid, M, L, w_per in b2_specs:
         ell = 256 - L
-        d_sec = fresh_unseeded_scalar(f"Yol4-B2-{cid}".encode())
+        d_sec = fresh_unseeded_scalar(f"ECDSA-HNP-B2-{cid}".encode())
         pk = ec_mul(d_sec, SECP_G)
         assert pk is not None
         ts, us, k_known, sc_pos = [], [], [], []
         mask_low = (1 << ell) - 1
         for i in range(M):
-            k_full = fresh_unseeded_scalar(f"Yol4-B2-{cid}-k{i}".encode())
-            r_i, s_i, z_i = ecdsa_sign(d_sec, f"Yol4-B2-{cid}-msg{i}".encode(), k_full)
+            k_full = fresh_unseeded_scalar(f"ECDSA-HNP-B2-{cid}-k{i}".encode())
+            r_i, s_i, z_i = ecdsa_sign(d_sec, f"ECDSA-HNP-B2-{cid}-msg{i}".encode(), k_full)
             inv_s = pow(s_i, -1, SECP_N)
             ts.append((inv_s * r_i) % SECP_N)
             us.append((inv_s * z_i) % SECP_N)
