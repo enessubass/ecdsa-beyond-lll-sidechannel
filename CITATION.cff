@@ -5,6 +5,7 @@ title: "Beyond the Lattice Barrier: Sub-27 MB 4-List Schroeppel-Shamir and Hybri
 authors:
   - family-names: "Subas"
     given-names: "Enes"
+    orcid: "https://orcid.org/0009-0002-0360-1517"
     alias: "enessubass"
 repository-code: "https://github.com/enessubass/ecdsa-beyond-lll-sidechannel"
 url: "https://doi.org/10.5281/zenodo.25450042"
